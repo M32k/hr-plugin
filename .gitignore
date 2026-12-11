@@ -21,3 +21,5 @@ Claude outputs/
 # 비밀 값 등 텍스트 파일과 생성된 대시보드
 *.txt
 dashboard*.html
+.omc/
+.smbdelete*
