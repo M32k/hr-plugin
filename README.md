@@ -16,6 +16,14 @@
 /plugin install hr-plugin@hr-team
 ```
 
+## 필요한 것
+
+python3와 아래 패키지가 있어야 한다.
+
+```
+pip install pandas numpy openpyxl
+```
+
 ## 알아 둘 것
 
 - 데이터(입력/ 출력/ 비공개/)는 저장소에 없다. 자기 데이터는 작업 폴더의 입력/에 넣는다.
