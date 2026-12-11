@@ -23,3 +23,4 @@ Claude outputs/
 dashboard*.html
 .omc/
 .smbdelete*
+ab_test/

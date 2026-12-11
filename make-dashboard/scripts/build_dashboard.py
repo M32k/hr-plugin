@@ -167,6 +167,8 @@ def build_data(res, raw, raw_reason, generated):
         'result_file': nfc(os.path.basename(res['path'])),
     }
     orgs = rows_clean(s['조직별 위험'])
+    # 빈 등급도 전체 인원에 포함하고 미분류로 표시한다 (9단계 A/B 테스트 채택)
+    summary['미분류 인원'] = sum(1 for r in s['직원별 위험'] if str(r.get('등급') or '').strip() == '')
     return meta, summary, orgs, criteria
 
 
@@ -203,7 +205,8 @@ def main():
 
     internal = {
         'mode': 'internal', 'meta': meta, 'summary': summary,
-        'employees': rows_clean(s['직원별 위험']),
+        'employees': [dict(e, **{'등급': e.get('등급') if str(e.get('등급') or '').strip() else '미분류'})
+                      for e in rows_clean(s['직원별 위험'])],
         'orgs': orgs,
         'checks': rows_clean(s['데이터 점검']),
         'criteria': criteria,
@@ -214,7 +217,7 @@ def main():
     share = {
         'mode': 'share',
         'meta': {k: meta[k] for k in ('asof', 'yyyymm', 'version', 'generated', 'spec', 'notice', 'auc')},
-        'summary': {k: summary.get(k) for k in ('기준일', '기준 버전', '상 인원', '중 인원', '하 인원')},
+        'summary': {k: summary.get(k) for k in ('기준일', '기준 버전', '상 인원', '중 인원', '하 인원', '미분류 인원')},
         'orgs': [{k: o.get(k) for k in ('조직 단위', '본부', '팀', '인원', '상', '중', '하', '상 비율',
                                          '조직 등급', '두드러진 요인', '권고 행동')} for o in shown],
         'hidden_orgs': len(orgs) - len(shown),

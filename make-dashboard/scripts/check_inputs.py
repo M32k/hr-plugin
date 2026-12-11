@@ -128,6 +128,10 @@ def load_result(path):
         if bad:
             raise Stop(f"규격 {SPEC_VERSION}와 다른 시트·열: '검증' 시트의 구분 값 {bad} "
                        f"(규격: {'/'.join(VALIDATION_KINDS)})")
+    bad_grade = sorted({str(r['등급']) for r in sheets['직원별 위험']
+                        if r['등급'] not in ('상', '중', '하') and str(r['등급'] or '').strip() != ''})
+    if bad_grade:
+        raise Stop(f"'직원별 위험' 시트의 등급 값 {bad_grade}은 규격에 없습니다 (상·중·하 또는 빈칸)")
     summary = {r['항목']: r['내용'] for r in sheets['요약']}
     missing = [k for k in SUMMARY_ITEMS if k not in summary]
     if missing:
