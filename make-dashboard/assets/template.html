@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>퇴직 위험 대시보드</title>
+<style>
+:root{
+  --bg:#17181a; --panel:#222326; --panel-2:#2a2b2f; --line:#37383d; --grid:#2f3034;
+  --text:#efefef; --text-2:#a4a5ab; --text-3:#7d7e84;
+  --hi:#dc3c3d; --mid:#fbb315; --lo:#6f7a86; --lack:#f18a59;
+  --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#d28e05; --s5:#e24d8b;
+  --ref:#c9c9cc; --all:#8e8f95;
+  --up:231,102,36; --down:51,140,237;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
+  font-size:14px;line-height:1.5}
+.banner{position:sticky;top:0;z-index:50;background:#2a1d1d;border-bottom:1px solid #5a2f2f;padding:10px 20px}
+.banner .msg{font-weight:600;color:#ffd9d6}
+.banner .msg::before{content:"⚠ ";color:var(--lack)}
+.banner .sub{color:var(--text-2);font-size:12px;margin-top:2px}
+.banner .sub b{color:var(--lack);font-weight:600}
+main{max-width:1440px;margin:0 auto;padding:16px 20px 60px}
+h1{font-size:20px;margin:6px 0 12px}
+h2{font-size:16px;margin:0 0 10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+h3{font-size:14px;margin:16px 0 8px;color:var(--text)}
+.num{font-variant-numeric:tabular-nums}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;margin:14px 0}
+.tag{font-size:11px;font-weight:500;color:var(--text-2);border:1px solid var(--line);border-radius:999px;padding:1px 8px}
+.note{color:var(--text-2);font-size:12px;margin:6px 0}
+.reason{color:var(--text-2);background:var(--panel-2);border:1px dashed var(--line);border-radius:8px;padding:14px;font-size:13px}
+.filters{position:sticky;top:var(--banner-h,56px);z-index:40;background:var(--bg);padding:10px 0;display:flex;gap:14px;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--line)}
+.filters label{color:var(--text-2);font-size:12px;display:flex;align-items:center;gap:6px}
+.filters select,.filters input[type=search]{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px 8px;font:inherit}
+.filters input[type=search]{width:230px}
+.chk{display:flex;gap:4px;flex-wrap:wrap}
+.chk label{border:1px solid var(--line);border-radius:6px;padding:3px 8px;cursor:pointer;color:var(--text)}
+.chk input{accent-color:var(--s1);margin:0}
+button{background:var(--panel-2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px 10px;font:inherit;cursor:pointer}
+button:hover{border-color:var(--text-3)}
+.cards{display:grid;grid-template-columns:repeat(5,minmax(150px,1fr));gap:10px}
+.card{background:var(--panel-2);border-radius:8px;padding:12px 14px;border-top:3px solid var(--line)}
+.card .k{color:var(--text-2);font-size:12px}
+.card .v{font-size:28px;font-weight:700;margin:2px 0}
+.card .v.small{font-size:20px}
+.card .s{color:var(--text-2);font-size:12px}
+.card.hi{border-top-color:var(--hi)} .card.mid{border-top-color:var(--mid)} .card.lo{border-top-color:var(--lo)}
+.summary3{margin:12px 0 0;padding-left:18px;color:var(--text)}
+.summary3 li{margin:3px 0}
+.badge{display:inline-flex;align-items:center;gap:5px;font-weight:600;white-space:nowrap}
+.badge::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--c)}
+.g-상{--c:var(--hi)} .g-중{--c:var(--mid)} .g-하{--c:var(--lo)} .g-x{--c:var(--line)}
+.lack{display:inline-block;margin-left:6px;font-size:11px;font-weight:600;color:#1b1b1b;background:var(--lack);border-radius:4px;padding:0 5px;white-space:nowrap;cursor:help}
+.tablewrap{max-height:70vh;overflow:auto;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%}
+th,td{padding:6px 8px;border-bottom:1px solid var(--grid);text-align:left;vertical-align:top}
+th{position:sticky;top:0;background:var(--panel-2);color:var(--text-2);font-weight:600;font-size:12px;z-index:2;white-space:nowrap}
+th.sort{cursor:pointer} th.sort:hover{color:var(--text)}
+td.r,th.r{text-align:right}
+tr:hover td{background:#26272b}
+#emp table{min-width:1900px}
+#emp td{white-space:nowrap}
+#emp td.wrap{white-space:normal;min-width:300px}
+#emp td.wrap2{white-space:normal;min-width:220px}
+.chip{display:inline-block;background:var(--panel-2);border:1px solid var(--line);border-radius:999px;padding:0 8px;margin:1px 3px 1px 0;font-size:12px;white-space:nowrap}
+.muted{color:var(--text-3)}
+td input,td select{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:5px;padding:3px 5px;font:inherit;font-size:12px}
+td input[type=text]{width:90px}
+.overdue input[type=date]{border-color:var(--hi);color:#ffb3b0}
+.overdue-mark{color:#ff8f8b;font-size:11px;display:block}
+.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.toolbar .grow{flex:1}
+.dist-row{display:grid;grid-template-columns:200px 1fr 230px;gap:10px;align-items:center;padding:5px 0;border-bottom:1px solid var(--grid)}
+.dist-row.team .name{padding-left:16px;color:var(--text-2)}
+.bar{display:flex;height:16px;gap:2px}
+.bar span{display:block;height:100%}
+.bar span:first-child{border-radius:4px 0 0 4px} .bar span:last-child{border-radius:0 4px 4px 0}
+.dist-row .side{font-size:12px;color:var(--text-2)}
+.heat td{text-align:right;font-variant-numeric:tabular-nums}
+.heat td:first-child,.heat th:first-child{text-align:left}
+.heat tr.team td:first-child{padding-left:22px;color:var(--text-2)}
+.heat tr.total td{border-top:2px solid var(--line);font-weight:600}
+.cell-hid{color:var(--text-3);font-size:12px;text-align:center!important}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--text-2);margin:8px 0}
+.legend i{display:inline-block;width:18px;height:0;border-top:2px solid;vertical-align:middle;margin-right:5px}
+.legend i.dash{border-top-style:dashed}
+svg text{fill:var(--text-2);font-size:11px}
+.tip{position:fixed;pointer-events:none;background:#0f1011;border:1px solid var(--line);border-radius:6px;padding:7px 9px;font-size:12px;z-index:100;display:none;max-width:320px}
+details.detail>summary{cursor:pointer;font-size:16px;font-weight:600}
+.dim td{color:var(--text-3)}
+.emph{border-left:3px solid var(--lack);background:var(--panel-2);padding:8px 12px;border-radius:0 6px 6px 0;margin:6px 0}
+.memo-line{background:var(--panel-2);padding:8px 12px;border-radius:6px;margin:6px 0}
+.foot{color:var(--text-3);font-size:12px;margin-top:20px}
+@media (max-width:900px){.cards{grid-template-columns:repeat(2,1fr)}.dist-row{grid-template-columns:120px 1fr}.dist-row .side{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<div class="banner" id="banner"></div>
+<main id="app"></main>
+<div class="tip" id="tip"></div>
+<script>
+const DATA = /*__DASHBOARD_DATA__*/null;
+(function(){
+'use strict';
+const $ = (s, el=document) => el.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const isNum = v => typeof v === 'number' && isFinite(v);
+const pct = v => isNum(v) ? (v*100).toFixed(1).replace(/\.0$/,'') + '%' : '';
+const GRADES = ['상','중','하'];
+const GCOLOR = {'상':'var(--hi)','중':'var(--mid)','하':'var(--lo)'};
+const SERIES = ['var(--s1)','var(--s2)','var(--s3)','var(--s4)','var(--s5)'];
+const STATUSES = ['미확인','확인 중','면담 완료','조치 불필요'];
+const VORDER = ['등급별','전체','AUC','교차검증','반례'];
+const tip = $('#tip');
+function showTip(e, html){ tip.innerHTML = html; tip.style.display='block';
+  const x = Math.min(e.clientX + 14, window.innerWidth - tip.offsetWidth - 8);
+  const y = Math.min(e.clientY + 14, window.innerHeight - tip.offsetHeight - 8);
+  tip.style.left = x+'px'; tip.style.top = y+'px'; }
+function hideTip(){ tip.style.display='none'; }
+const gradeBadge = g => GRADES.includes(g) ? `<span class="badge g-${g}">${g}</span>` : `<span class="badge g-x">${esc(g ?? '')}</span>`;
+
+// ---------- 맨 위 한계 문구 (공통)
+const M = DATA.meta;
+const banner = $('#banner');
+banner.innerHTML = `<div class="msg">${esc(M.notice)}</div>
+  <div class="sub">기준일 ${esc(M.asof)} · ${esc(M.version)} · 결과 엑셀 규격 ${esc(M.spec)} · 생성 ${esc(M.generated)}${
+    DATA.mode==='internal' && !M.raw_provided ? ' · <b>원본 미제공 — 기준일 대조를 하지 못함</b>' : ''}${
+    DATA.mode==='share' ? ' · 공유용 (부서 요약만)' : ''}</div>`;
+const setBannerH = () => document.documentElement.style.setProperty('--banner-h', banner.offsetHeight + 'px');
+window.addEventListener('resize', setBannerH);
+
+if (DATA.mode === 'share') { renderShare(); setBannerH(); return; }
+
+// =====================================================================  내부용
+const S = DATA.summary, EMP = DATA.employees, ORGS = DATA.orgs, RAW = DATA.raw;
+const app = $('#app');
+const divs = [...new Set(ORGS.filter(o=>o['조직 단위']==='본부').map(o=>o['본부']))];
+const teamsOf = d => ORGS.filter(o=>o['조직 단위']==='팀' && o['본부']===d).map(o=>o['팀']);
+const todayStr = (()=>{const t=new Date();return `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`})();
+
+// ---------- HR 메모 (브라우저 로컬 저장)
+const MKEY = 'make-dashboard.hr_memo.v1';
+let memo = {}, storageOk = true;
+try { memo = JSON.parse(localStorage.getItem(MKEY) || '{}') || {}; } catch(e){ storageOk = false; memo = {}; }
+function saveMemo(){ try { localStorage.setItem(MKEY, JSON.stringify(memo)); } catch(e){ storageOk = false; } }
+const memoOf = c => memo[c] || {};
+const statusOf = c => memoOf(c)['확인 상태'] || '미확인';
+const isOverdue = c => { const d = memoOf(c)['차기 확인일']; return !!d && d < todayStr; };
+function setMemo(code, field, value){
+  const m = Object.assign({}, memoOf(code)); m[field] = value; m['고친 시각'] = new Date().toISOString();
+  memo[code] = m; saveMemo(); renderAll();
+}
+
+// ---------- 필터 상태
+const F = {div:'', team:'', q:'', grades:new Set(GRADES), lackOnly:false, statuses:new Set(STATUSES), overdue:false};
+let sortKey = '점수', sortDir = -1;
+const nonDeptActive = () => F.q || F.grades.size<3 || F.lackOnly || F.statuses.size<STATUSES.length || F.overdue;
+function passDept(e){ return (!F.div || e['본부']===F.div) && (!F.team || e['팀']===F.team); }
+function passOther(e){
+  if (F.q){ const q = F.q.toLowerCase();
+    if (![e['익명 코드'], e['주요 사유'], e['권고 행동']].some(v => String(v??'').toLowerCase().includes(q))) return false; }
+  if (!F.grades.has(e['등급'])) return false;
+  if (F.lackOnly && e['데이터 부족']!=='데이터 부족') return false;
+  if (!F.statuses.has(statusOf(e['익명 코드']))) return false;
+  if (F.overdue && !isOverdue(e['익명 코드'])) return false;
+  return true;
+}
+const filtered = () => EMP.filter(e => passDept(e) && passOther(e));   // 걸러서 보여 주기만 한다 (재계산 없음)
+
+// ---------- 뼈대
+app.innerHTML = `
+<h1>퇴직 위험 대시보드 <span class="tag">HR 내부용</span></h1>
+<div class="filters" id="filters">
+  <label>본부 <select id="f-div"><option value="">전체</option>${divs.map(d=>`<option>${esc(d)}</option>`).join('')}</select></label>
+  <label>팀 <select id="f-team"><option value="">전체</option></select></label>
+  <label><input type="search" id="f-q" placeholder="익명 코드·주요 사유·권고 행동 검색"></label>
+  <span class="chk" title="위험 등급">${GRADES.map(g=>`<label><input type="checkbox" data-g="${g}" checked> ${g}</label>`).join('')}
+    <label><input type="checkbox" id="f-lack"> 데이터 부족만</label></span>
+  <span class="chk" title="확인 상태">${STATUSES.map(s=>`<label><input type="checkbox" data-s="${s}" checked> ${s}</label>`).join('')}
+    <label><input type="checkbox" id="f-over"> 차기 확인일 지남</label></span>
+  <button id="f-reset">필터 초기화</button>
+</div>
+<section class="panel" id="p1"><h2>1. 핵심 요약</h2><div id="kpi"></div></section>
+<section class="panel" id="p2"><h2>2. 직원별 현황 <span class="tag">모든 필터 적용</span></h2><div id="emp"></div></section>
+<section class="panel" id="p3"><h2>3. 조직 단위 분석</h2>
+  <h3 id="dist-h">위험 등급 분포</h3><div id="dist"></div>
+  <h3>부서별 HR 지표 히트맵 <span class="tag">부서 필터만 적용됨 (원본 조직 집계)</span></h3><div id="heat"></div></section>
+<section class="panel" id="p4"><h2>4. 월간 변화 추이 — 부서별 연장근로 시간 <span class="tag">부서 필터만 적용됨 (원본 조직 집계)</span></h2><div id="trend"></div></section>
+<section class="panel" id="p5"><details class="detail"><summary>5. 상세 분석 정보 (가설·검증·데이터 점검·한계)</summary><div id="detail"></div></details></section>
+<div class="foot">결과 엑셀: ${esc(M.result_file)} · 이 화면은 결과 엑셀의 점수·등급을 걸러서 보여 주기만 하며 다시 계산하지 않습니다.</div>`;
+
+const fDiv = $('#f-div'), fTeam = $('#f-team');
+function fillTeams(){ fTeam.innerHTML = '<option value="">전체</option>' + (F.div ? teamsOf(F.div) : []).map(t=>`<option>${esc(t)}</option>`).join('');
+  fTeam.disabled = !F.div; fTeam.value = F.team; }
+fDiv.onchange = () => { F.div = fDiv.value; F.team = ''; fillTeams(); renderAll(); };
+fTeam.onchange = () => { F.team = fTeam.value; renderAll(); };
+$('#f-q').oninput = e => { F.q = e.target.value.trim(); renderAll(); };
+document.querySelectorAll('[data-g]').forEach(c => c.onchange = () => { c.checked ? F.grades.add(c.dataset.g) : F.grades.delete(c.dataset.g); renderAll(); });
+document.querySelectorAll('[data-s]').forEach(c => c.onchange = () => { c.checked ? F.statuses.add(c.dataset.s) : F.statuses.delete(c.dataset.s); renderAll(); });
+$('#f-lack').onchange = e => { F.lackOnly = e.target.checked; renderAll(); };
+$('#f-over').onchange = e => { F.overdue = e.target.checked; renderAll(); };
+function resetFilters(){ Object.assign(F, {div:'', team:'', q:'', lackOnly:false, overdue:false});
+  F.grades = new Set(GRADES); F.statuses = new Set(STATUSES);
+  fDiv.value=''; fillTeams(); $('#f-q').value=''; $('#f-lack').checked=false; $('#f-over').checked=false;
+  document.querySelectorAll('[data-g],[data-s]').forEach(c=>c.checked=true); renderAll(); }
+$('#f-reset').onclick = resetFilters;
+fillTeams();
+
+// ---------- 1. 핵심 요약
+function renderKpi(rows){
+  const tot = GRADES.reduce((a,g)=>a+(S[g+' 인원']||0),0);
+  const fc = g => rows.filter(e=>e['등급']===g).length;
+  const lackHi = EMP.filter(e=>e['등급']==='상' && e['데이터 부족']==='데이터 부족').length;
+  $('#kpi').innerHTML = `<div class="cards">
+    <div class="card"><div class="k">분석 기준일</div><div class="v small num">${esc(S['기준일'])}</div><div class="s">${esc(S['기준 버전'])}</div></div>
+    <div class="card"><div class="k">총인원</div><div class="v num">${tot}</div><div class="s">현재 필터: ${rows.length}명</div></div>
+    <div class="card hi"><div class="k">${gradeBadge('상')}</div><div class="v num">${S['상 인원']}</div><div class="s">현재 필터: ${fc('상')}명<br>그중 데이터 부족 ${lackHi}명 (전체 기준)</div></div>
+    <div class="card mid"><div class="k">${gradeBadge('중')}</div><div class="v num">${S['중 인원']}</div><div class="s">현재 필터: ${fc('중')}명</div></div>
+    <div class="card lo"><div class="k">${gradeBadge('하')}</div><div class="v num">${S['하 인원']}</div><div class="s">현재 필터: ${fc('하')}명</div></div>
+  </div>
+  <ol class="summary3">${['요약 1','요약 2','요약 3'].map(k=>`<li>${esc(S[k])}</li>`).join('')}</ol>`;
+}
+
+// ---------- 2. 직원별 현황
+const COLS = [
+  ['익명 코드','익명 코드'], ['등급','등급'], ['데이터 부족','데이터 부족'], ['점수','점수 (순위용·확률 아님)'],
+  ['전사 백분위','전사 백분위'], ['전월 등급','전월 등급'], ['본부','본부'], ['팀','팀'], ['직급','직급'],
+  ['근속 구간','근속 구간 (참고·점수에 안 씀)'], ['주요 사유','주요 사유 (판단 근거)'], ['권고 행동','권고 행동'],
+  ['데이터 충족률','데이터 충족률'], ['_담당자','담당자'], ['_상태','확인 상태'], ['_차기','차기 확인일']];
+const GRANK = {'상':3,'중':2,'하':1};
+function sortVal(e,k){
+  if (k==='등급' || k==='전월 등급') return GRANK[e[k]] || 0;
+  if (k==='_담당자') return memoOf(e['익명 코드'])['담당자'] || '';
+  if (k==='_상태') return STATUSES.indexOf(statusOf(e['익명 코드']));
+  if (k==='_차기') return memoOf(e['익명 코드'])['차기 확인일'] || '9999';
+  const v = e[k]; return v ?? '';
+}
+function renderTable(rows){
+  const sorted = rows.slice().sort((a,b)=>{ const x=sortVal(a,sortKey), y=sortVal(b,sortKey);
+    return (x<y?-1:x>y?1:0)*sortDir || (b['점수']-a['점수']); });
+  const hiddenTeam = F.team ? EMP.filter(e=>e['본부']===F.div && e['팀']==='비공개' && passOther(e)).length : 0;
+  let html = `<div class="toolbar"><span class="num">${rows.length}명 표시 (전체 ${EMP.length}명)</span><span class="grow"></span>
+    <button id="m-exp">HR 메모 JSON 내보내기</button><button id="m-imp">JSON 불러오기</button><input type="file" id="m-file" accept=".json,application/json" hidden></div>
+    <div class="note">담당자·확인 상태·차기 확인일은 이 브라우저에만 저장됩니다. 브라우저를 바꾸거나 기록을 지우면 사라지므로 주기적으로 JSON으로 내보내 두세요. 메모는 점수·등급에 영향을 주지 않으며 공유본에 들어가지 않습니다.${storageOk?'':' <b style="color:var(--lack)">이 브라우저에서는 로컬 저장소를 쓸 수 없어 메모가 창을 닫으면 사라집니다. JSON으로 내보내 두세요.</b>'}</div>
+    <div class="note" id="m-msg"></div>`;
+  if (hiddenTeam) html += `<div class="note">팀이 비공개로 가려진 직원 ${hiddenTeam}명은 본부 단위로만 볼 수 있음 (본부 필터만 걸면 목록에 나옵니다)</div>`;
+  if (!rows.length){
+    html += `<div class="reason">현재 필터에 맞는 직원 없음 <button id="e-reset">필터 초기화</button></div>`;
+  } else {
+    html += `<div class="tablewrap"><table><thead><tr>${COLS.map(([k,l])=>`<th class="sort${['점수','전사 백분위','데이터 충족률'].includes(k)?' r':''}" data-k="${k}">${esc(l)}${sortKey===k?(sortDir<0?' ▼':' ▲'):''}</th>`).join('')}</tr></thead><tbody>`;
+    for (const e of sorted){
+      const c = e['익명 코드'], m = memoOf(c), od = isOverdue(c), lack = e['데이터 부족']==='데이터 부족';
+      const reasons = String(e['주요 사유']??'').split(' · ').map(s=>s.trim()).filter(Boolean);
+      html += `<tr data-code="${esc(c)}">
+        <td class="num">${esc(c)}</td>
+        <td>${gradeBadge(e['등급'])}${lack?'<span class="lack" title="데이터 충족률 0.5 미만 — 등급을 덜 믿을 것">데이터 부족</span>':''}</td>
+        <td>${lack?'데이터 부족':'<span class="muted">—</span>'}</td>
+        <td class="r num">${isNum(e['점수'])?e['점수'].toFixed(1):esc(e['점수'])}</td>
+        <td class="r num">${isNum(e['전사 백분위'])?e['전사 백분위'].toFixed(1)+'%':esc(e['전사 백분위'])}</td>
+        <td>${e['전월 등급'] ? esc(e['전월 등급']) : '<span class="muted">전월 결과 없음</span>'}</td>
+        <td>${esc(e['본부'])}</td><td>${esc(e['팀'])}</td><td>${esc(e['직급'])}</td><td>${esc(e['근속 구간'])}</td>
+        <td class="wrap">${reasons.length ? reasons.map(r=>`<span class="chip">${esc(r)}</span>`).join('') : '<span class="muted">기준 분포 상위 25% 안에 드는 지표가 없음</span>'}</td>
+        <td class="wrap2">${esc(e['권고 행동'])}</td>
+        <td class="r num">${isNum(e['데이터 충족률'])?e['데이터 충족률'].toFixed(2):esc(e['데이터 충족률'])}</td>
+        <td><input type="text" data-f="담당자" value="${esc(m['담당자']||'')}" placeholder="HR 담당자"></td>
+        <td><select data-f="확인 상태">${STATUSES.map(s=>`<option${s===statusOf(c)?' selected':''}>${s}</option>`).join('')}</select></td>
+        <td class="${od?'overdue':''}"><input type="date" data-f="차기 확인일" value="${esc(m['차기 확인일']||'')}">${od?'<span class="overdue-mark">확인일 지남</span>':''}</td>
+      </tr>`;
+    }
+    html += '</tbody></table></div>';
+  }
+  const box = $('#emp'), sc = box.querySelector('.tablewrap')?.scrollTop || 0;
+  box.innerHTML = html;
+  if (box.querySelector('.tablewrap')) box.querySelector('.tablewrap').scrollTop = sc;
+  box.querySelectorAll('th.sort').forEach(th => th.onclick = () => { const k = th.dataset.k;
+    if (sortKey===k) sortDir = -sortDir; else { sortKey = k; sortDir = ['익명 코드','본부','팀','직급','근속 구간','주요 사유','권고 행동','_담당자','_차기','_상태'].includes(k) ? 1 : -1; } renderAll(); });
+  box.querySelectorAll('tr[data-code] [data-f]').forEach(inp => inp.onchange = () =>
+    setMemo(inp.closest('tr').dataset.code, inp.dataset.f, inp.value));
+  const r = $('#e-reset'); if (r) r.onclick = resetFilters;
+  $('#m-exp').onclick = exportMemo;
+  $('#m-imp').onclick = () => $('#m-file').click();
+  $('#m-file').onchange = ev => importMemo(ev.target.files[0]);
+}
+function exportMemo(){
+  const list = Object.entries(memo).map(([c,m])=>({'익명 코드':c,'담당자':m['담당자']||'','확인 상태':m['확인 상태']||'미확인','차기 확인일':m['차기 확인일']||'','고친 시각':m['고친 시각']||''}));
+  const blob = new Blob([JSON.stringify(list,null,2)], {type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `HR메모_${M.yyyymm}.json`;
+  document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href); a.remove();}, 500);
+}
+function importMemo(file){
+  if (!file) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    let list; try { list = JSON.parse(rd.result); } catch(e){ $('#m-msg').textContent = 'JSON을 읽을 수 없습니다.'; return; }
+    if (!Array.isArray(list)){ $('#m-msg').textContent = 'HR 메모 JSON 형식이 아닙니다.'; return; }
+    const codes = new Set(EMP.map(e=>e['익명 코드']));
+    let applied = 0, kept = 0, notHere = 0;
+    for (const it of list){
+      const c = it && it['익명 코드']; if (!c) continue;
+      const cur = memo[c], t = it['고친 시각'] || '';
+      if (!codes.has(c)) notHere++;
+      if (cur && (cur['고친 시각']||'') > t){ kept++; continue; }
+      memo[c] = {'담당자':it['담당자']||'', '확인 상태':STATUSES.includes(it['확인 상태'])?it['확인 상태']:'미확인', '차기 확인일':it['차기 확인일']||'', '고친 시각':t};
+      applied++;
+    }
+    saveMemo(); renderAll();
+    $('#m-msg').textContent = `불러옴: ${applied}건 반영 · 이 브라우저 메모가 더 최근이라 유지 ${kept}건 · 이번 달 목록에 없는 코드 ${notHere}건은 지우지 않고 보관`;
+  };
+  rd.readAsText(file);
+}
+
+// ---------- 3-가. 위험 등급 분포
+function orgRow(unit, d, t){ return ORGS.find(o=>o['조직 단위']===unit && o['본부']===d && (unit==='본부' || o['팀']===t)); }
+function renderDist(rows){
+  const act = nonDeptActive();
+  const base = EMP.filter(passOther);  // 부서 필터는 어떤 조직 막대를 보일지만 정함
+  let items = [];
+  const push = (unit, d, t) => { const o = orgRow(unit, d, t); if (!o) return;
+    const cnt = act ? Object.fromEntries(GRADES.map(g=>[g, base.filter(e=>e['본부']===d && (unit==='본부' || e['팀']===t) && e['등급']===g).length]))
+                    : {'상':o['상'],'중':o['중'],'하':o['하']};
+    items.push({label: unit==='본부'?d:t, team: unit==='팀', cnt, org:o}); };
+  if (!F.div) divs.forEach(d=>push('본부', d));
+  else if (!F.team){ push('본부', F.div); teamsOf(F.div).forEach(t=>push('팀', F.div, t));
+    if (act){ const cnt = Object.fromEntries(GRADES.map(g=>[g, base.filter(e=>e['본부']===F.div && e['팀']==='비공개' && e['등급']===g).length]));
+      items.push({label:'(팀 비공개)', team:true, cnt, org:null}); } }
+  else { push('본부', F.div); push('팀', F.div, F.team); }
+  const max = Math.max(1, ...items.map(i=>GRADES.reduce((a,g)=>a+i.cnt[g],0)));
+  $('#dist-h').innerHTML = `위험 등급 분포 <span class="tag">${act ? '등급·검색·확인 상태 필터 적용 — 필터된 직원 수를 셈' : "결과 엑셀 '조직별 위험' 값"}</span>`;
+  let html = `<div class="note">조직 등급과 두드러진 요인은 결과 엑셀 값 그대로이며 필터로 다시 매기지 않습니다.</div>`;
+  for (const it of items){
+    const tot = GRADES.reduce((a,g)=>a+it.cnt[g],0);
+    const seg = GRADES.filter(g=>it.cnt[g]>0).map(g=>`<span style="width:${it.cnt[g]/max*100}%;background:${GCOLOR[g]}" data-tip="${esc(it.label)} · ${g} ${it.cnt[g]}명"></span>`).join('');
+    const side = it.org ? `조직 등급 ${gradeBadge(it.org['조직 등급'])} · 상 비율 ${pct(it.org['상 비율'])}<br>${it.org['두드러진 요인'] ? esc(it.org['두드러진 요인']) : (it.org['조직 등급']==='-' ? '5명 미만 조직이라 요인 표시 안 함' : '')}`
+                        : '팀이 비공개로 가려진 직원 — 조직 등급 없음';
+    html += `<div class="dist-row${it.team?' team':''}"><div class="name">${esc(it.label)} <span class="muted num">${tot}명</span></div>
+      <div><div class="bar">${seg || '<span class="muted" style="font-size:12px">해당 직원 없음</span>'}</div>
+      <div class="muted num" style="font-size:11px">상 ${it.cnt['상']} · 중 ${it.cnt['중']} · 하 ${it.cnt['하']}</div></div><div class="side">${side}</div></div>`;
+  }
+  $('#dist').innerHTML = html;
+  $('#dist').querySelectorAll('[data-tip]').forEach(el => { el.onmousemove = e => showTip(e, esc(el.dataset.tip)); el.onmouseleave = hideTip; });
+}
+
+// ---------- 3-나. 히트맵
+function rawOf(list, unit, d, t){ return (list||[]).find(r=>r.unit===unit && (unit==='전사' || (r.div===d && (unit==='본부' || r.team===t)))); }
+function heatColor(v, avg){
+  if (!isNum(v) || !isNum(avg) || avg===0) return '';
+  const d = (v-avg)/Math.abs(avg), t = Math.min(1, Math.abs(d)/0.5);
+  if (Math.abs(d) < 0.03) return '';
+  return `background:rgba(${d>0?'var(--up)':'var(--down)'},${(0.12+0.5*t).toFixed(2)})`;
+}
+const arrow = (v, avg) => (!isNum(v)||!isNum(avg)||Math.abs(v-avg)/Math.abs(avg||1)<0.03) ? '' : (v>avg?' ▲':' ▼');
+function renderHeat(){
+  const tot = GRADES.reduce((a,g)=>a+(S[g+' 인원']||0),0);
+  const allHi = tot ? (S['상 인원']||0)/tot : null;
+  const H = RAW ? RAW.heat : null, all = H ? rawOf(H,'전사') : null;
+  let rows = [];
+  const addDiv = d => { rows.push(['본부', d, null]); if (!F.team) teamsOf(d).forEach(t=>rows.push(['팀', d, t])); else rows.push(['팀', d, F.team]); };
+  (F.div ? [F.div] : divs).forEach(addDiv);
+  let html = '';
+  if (!RAW) html += `<div class="reason" style="margin-bottom:8px">${esc(M.raw_reason || '원본 인사 데이터를 넣지 않아 원본 조직 집계를 표시하지 않음')} — 상 비율만 결과 엑셀에서 보여 줍니다.</div>`;
+  html += `<div class="tablewrap" style="max-height:none"><table class="heat"><thead><tr><th>조직</th><th class="r">인원</th><th class="r">상 비율<br><span class="muted">결과 엑셀</span></th>
+    <th class="r">초과근무 (시간/월)<br><span class="muted">원본 조직 집계 · 점수와 무관</span></th>
+    <th class="r">평가 하락 비율<br><span class="muted">원본 조직 집계 · 점수와 무관</span></th>
+    <th class="r">평균 인상률 (단위: 퍼센트)<br><span class="muted">원본 조직 집계 · 점수와 무관</span></th></tr></thead><tbody>`;
+  const rawCells = (r) => {
+    if (!RAW) return '<td class="cell-hid">원본 미제공</td>'.repeat(3);
+    if (!r) return '<td class="cell-hid">원본에 이 조직 없음</td>'.repeat(3);
+    if (r.masked) return '<td class="cell-hid">5명 미만 조직이라 가림</td>'.repeat(3);
+    const dr = r.drop_n ? r.drop_k/r.drop_n : null, adr = all && all.drop_n ? all.drop_k/all.drop_n : null;
+    return `<td style="${heatColor(r.ot, all&&all.ot)}" data-tip="최근 3개월 1인 월평균 초과근무 · 기록 ${r.ot_n}명">${isNum(r.ot)?r.ot.toFixed(1):'기록 없음'}${arrow(r.ot, all&&all.ot)}</td>
+      <td style="${heatColor(dr, adr)}" data-tip="마지막 확정 평가가 직전보다 낮은 직원 ${r.drop_k}명 / 확정 평가 2회 이상 ${r.drop_n}명">${r.drop_n ? `${r.drop_k}/${r.drop_n}명 (${dr.toFixed(2)})` : '대상 없음'}${arrow(dr, adr)}</td>
+      <td style="${heatColor(r.raise, all&&all.raise)}" data-tip="기준일 이전 마지막 인상률 평균 · 대상 ${r.raise_n}명">${isNum(r.raise)?r.raise.toFixed(2):'기록 없음'}${arrow(r.raise, all&&all.raise)}</td>`;
+  };
+  for (const [unit, d, t] of rows){
+    const o = orgRow(unit, d, t); if (!o) continue;
+    const r = H ? rawOf(H, unit, d, t) : null;
+    html += `<tr class="${unit==='팀'?'team':''}"><td>${esc(unit==='본부'?d:t)}</td><td class="num">${o['인원']}</td>
+      <td style="${heatColor(o['상 비율'], allHi)}">${pct(o['상 비율'])}${arrow(o['상 비율'], allHi)}</td>${rawCells(r)}</tr>`;
+  }
+  html += `<tr class="total"><td>전사 평균</td><td class="num">${tot}</td><td>${pct(allHi)}</td>${RAW ? rawCells(all) : '<td class="cell-hid">원본 미제공</td>'.repeat(3)}</tr>`;
+  html += `</tbody></table></div><div class="legend"><span><span style="display:inline-block;width:12px;height:12px;background:rgba(var(--up),.5);border-radius:2px;vertical-align:middle"></span> ▲ 전사 평균보다 높음</span>
+    <span><span style="display:inline-block;width:12px;height:12px;background:rgba(var(--down),.5);border-radius:2px;vertical-align:middle"></span> ▼ 전사 평균보다 낮음</span><span>색이 진할수록 차이가 큼. 원본 지표는 등급을 설명하는 근거가 아니라 조직 상태를 보는 참고 값입니다.</span></div>`;
+  $('#heat').innerHTML = html;
+  $('#heat').querySelectorAll('[data-tip]').forEach(el => { el.onmousemove = e => showTip(e, esc(el.dataset.tip)); el.onmouseleave = hideTip; });
+}
+
+// ---------- 4. 연장근로 추이
+function renderTrend(){
+  const box = $('#trend');
+  if (!RAW){ box.innerHTML = `<div class="reason">${esc(M.raw_reason || '원본 인사 데이터를 넣지 않아 원본 조직 집계를 표시하지 않음')}</div>`; return; }
+  const T = RAW.trend, months = RAW.months;
+  const all = rawOf(T,'전사');
+  let series = [];
+  if (!F.div){ divs.forEach((d,i)=>series.push({r:rawOf(T,'본부',d), name:d, color:SERIES[i%5]})); }
+  else { const ts = teamsOf(F.div);
+    const pick = F.team ? [F.team] : ts;
+    pick.forEach(t=>series.push({r:rawOf(T,'팀',F.div,t), name:t, color:SERIES[ts.indexOf(t)%5]}));
+    series.push({r:rawOf(T,'본부',F.div), name:F.div+' (본부)', color:'var(--ref)', ref:true}); }
+  series.push({r:all, name:'전사', color:'var(--all)', dash:true, ref:true});
+  const drawn = series.filter(s=>s.r && !s.r.masked);
+  const hidden = series.filter(s=>!s.r || s.r.masked);
+  const W=Math.max(640, Math.floor((box.clientWidth||900))), Hh=300, L=48, R=16, Tp=14, B=34;
+  const vals = drawn.flatMap(s=>s.r.points.map(p=>p.v)).filter(isNum);
+  const ymax = Math.max(1, ...vals) * 1.15;
+  const step = ymax > 40 ? 10 : ymax > 20 ? 5 : ymax > 8 ? 2 : 1;
+  const x = i => L + (W-L-R) * (months.length===1 ? 0.5 : i/(months.length-1));
+  const y = v => Tp + (Hh-Tp-B) * (1 - v/ymax);
+  let svg = `<svg viewBox="0 0 ${W} ${Hh}" width="100%" role="img" aria-label="부서별 1인 월평균 초과근무 시간 추이">`;
+  for (let v=0; v<=ymax; v+=step) svg += `<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
+  months.forEach((m,i)=>{ if (months.length<=12 || i%2===0) svg += `<text x="${x(i)}" y="${Hh-12}" text-anchor="middle">${m.slice(2)}</text>`; });
+  svg += `<text x="${L}" y="10" style="font-size:10px">시간/월</text>`;
+  for (const s of drawn){
+    let d = '', pen = false;
+    s.r.points.forEach((p,i)=>{ if (isNum(p.v)){ d += `${pen?'L':'M'}${x(i).toFixed(1)},${y(p.v).toFixed(1)}`; pen = true; } else pen = false; });
+    svg += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.ref?1.5:2}" ${s.dash?'stroke-dasharray="5 4"':''} stroke-linejoin="round"/>`;
+    s.r.points.forEach((p,i)=>{ if (isNum(p.v)) svg += `<circle cx="${x(i)}" cy="${y(p.v)}" r="${s.ref?3:4}" fill="${s.color}" stroke="var(--panel)" stroke-width="2"/>`; });
+  }
+  svg += `<line id="xh" x1="0" x2="0" y1="${Tp}" y2="${Hh-B}" stroke="var(--text-3)" stroke-dasharray="2 3" visibility="hidden"/>`;
+  months.forEach((m,i)=>{ const w=(W-L-R)/Math.max(1,months.length-1); svg += `<rect data-i="${i}" x="${x(i)-w/2}" y="${Tp}" width="${w}" height="${Hh-Tp-B}" fill="transparent"/>`; });
+  svg += '</svg>';
+  const exc = RAW.excluded_after || [];
+  const gaps = [];
+  drawn.forEach(s=>s.r.points.forEach(p=>{ if (!isNum(p.v)) gaps.push(`${p.m} ${s.name}: ${p.reason}`); }));
+  box.innerHTML = `<div class="legend">${drawn.map(s=>`<span><i class="${s.dash?'dash':''}" style="border-color:${s.color}"></i>${esc(s.name)}</span>`).join('')}
+      ${hidden.map(s=>`<span class="muted">${esc(s.name)} — ${s.r ? '5명 미만이라 가림' : '원본에 이 조직 없음'}</span>`).join('')}</div>
+    ${drawn.length ? svg : '<div class="reason">표시할 수 있는 조직이 없음 (5명 미만 조직이라 가림)</div>'}
+    <div class="note">1인 월평균 초과근무 시간 · 기준월까지 최근 ${months.length}개월 (${months[0]}~${months[months.length-1]})${exc.length ? ` · 기준일 이후 ${exc.length}개월 기록 제외 (${exc[0]}~${exc[exc.length-1]})` : ''}</div>
+    <div class="note">직원 구성은 기준일 재직자 기준으로 묶었습니다 (과거 달에 있던 퇴사자는 포함하지 않음). 5명 미만 조직은 선을 그리지 않고, 기록 인원이 5명 미만인 달은 점을 비웁니다.</div>
+    ${gaps.length ? `<div class="note">비운 점: ${gaps.map(esc).join(' · ')}</div>` : ''}
+    <details><summary class="note" style="cursor:pointer">표로 보기</summary><div class="tablewrap" style="max-height:none"><table><thead><tr><th>조직</th>${months.map(m=>`<th class="r">${m}</th>`).join('')}</tr></thead><tbody>
+      ${drawn.map(s=>`<tr><td>${esc(s.name)}</td>${s.r.points.map(p=>`<td class="r num">${isNum(p.v)?p.v.toFixed(1):`<span class="muted" title="${esc(p.reason)}">—</span>`}</td>`).join('')}</tr>`).join('')}
+    </tbody></table></div></details>`;
+  const xh = box.querySelector('#xh');
+  box.querySelectorAll('rect[data-i]').forEach(rc => {
+    rc.onmousemove = e => { const i = +rc.dataset.i; xh.setAttribute('x1', x(i)); xh.setAttribute('x2', x(i)); xh.setAttribute('visibility','visible');
+      showTip(e, `<b>${months[i]}</b><br>` + drawn.map(s=>{ const p = s.r.points[i];
+        return `<span style="color:${s.color}">■</span> ${esc(s.name)}: ${isNum(p.v) ? p.v.toFixed(1)+'시간 ('+p.cnt+'명)' : esc(p.reason)}`; }).join('<br>')); };
+    rc.onmouseleave = () => { xh.setAttribute('visibility','hidden'); hideTip(); };
+  });
+}
+
+// ---------- 5. 상세 분석 정보 (한 번만 그림, 필터 미적용)
+function renderDetail(){
+  const C = DATA.criteria || [];
+  const by = k => C.filter(r=>r['구분']===k);
+  let h = `<h3>예측 질문</h3><div class="memo-line">${esc(S['예측 질문'])}</div>
+    <h3>기준 버전 · 기준점</h3><div class="tablewrap" style="max-height:none"><table><thead><tr><th>항목</th><th>값</th><th>설명</th></tr></thead><tbody>
+    ${by('기준').map(r=>`<tr><td>${esc(r['항목'])}</td><td class="num">${esc(r['값'])}</td><td>${esc(r['설명'])}</td></tr>`).join('')}</tbody></table></div>
+    <h3>적용된 가설과 지표</h3><div class="tablewrap" style="max-height:none"><table><thead><tr><th>지표</th><th class="r">가중치</th><th>방향·설명</th></tr></thead><tbody>
+    ${by('지표').map(r=>{ const zero = r['값']===0 || r['값']==='0';
+      return `<tr class="${zero?'dim':''}"><td>${esc(r['항목'])}</td><td class="r num">${esc(r['값'])}</td><td>${esc(r['설명'])}${zero?` <span class="tag">${String(r['설명']).includes('관계 약함')?'관계 약함으로 점수에 안 씀':'점수에 안 씀'}</span>`:''}</td></tr>`; }).join('')}</tbody></table></div>
+    <h3>점수에 쓰지 않는 정보</h3>${by('제외 정보').map(r=>`<div class="memo-line">${esc(r['설명'])}</div>`).join('')}
+    <h3>검증 결과</h3>`;
+  const V = DATA.validation;
+  if (!V){ h += `<div class="reason">퇴사 결과가 없는 기준일이라 검증 결과 없음 (hr-risk 규격상 선택 시트)</div>`; }
+  else {
+    const rows = V.filter(r=>r['구분']==='등급별' || r['구분']==='전체');
+    const maxR = Math.max(0.01, ...rows.map(r=>r['신뢰구간 상한']||r['90일 자발 퇴사율']||0));
+    const bar = r => { const w=160, s=v=>(v/maxR*w).toFixed(1), v=r['90일 자발 퇴사율'], lo=r['신뢰구간 하한'], hi=r['신뢰구간 상한'];
+      if (!isNum(v)) return '';
+      return `<svg width="${w+6}" height="14" style="vertical-align:middle"><rect x="0" y="3" width="${s(v)}" height="8" rx="2" fill="${GCOLOR[r['등급']]||'var(--all)'}"/>${isNum(lo)&&isNum(hi)?`<line x1="${s(lo)}" x2="${s(hi)}" y1="7" y2="7" stroke="var(--text)" stroke-width="1.5"/><line x1="${s(lo)}" x2="${s(lo)}" y1="3" y2="11" stroke="var(--text)"/><line x1="${s(hi)}" x2="${s(hi)}" y1="3" y2="11" stroke="var(--text)"/>`:''}</svg>`; };
+    const f2 = v => isNum(v) ? v.toFixed(3).replace(/0+$/,'').replace(/\.$/,'') : '';
+    h += `<div class="tablewrap" style="max-height:none"><table><thead><tr><th>구분</th><th>등급</th><th class="r">인원</th><th class="r">90일 자발 퇴사</th><th>90일 자발 퇴사율 (판단 기준) · 신뢰구간</th><th class="r">180일 자발 (참고)</th><th class="r">180일 전체 (참고)</th><th>메모</th></tr></thead><tbody>
+      ${rows.map(r=>`<tr><td>${esc(r['구분'])}</td><td>${r['등급']?gradeBadge(r['등급']):''}</td><td class="r num">${esc(r['인원'])}</td><td class="r num">${esc(r['90일 자발 퇴사 인원'])}명</td>
+        <td class="num">${bar(r)} ${f2(r['90일 자발 퇴사율'])} <span class="muted">(${f2(r['신뢰구간 하한'])}~${f2(r['신뢰구간 상한'])})</span></td>
+        <td class="r num">${f2(r['180일 자발 퇴사율'])}</td><td class="r num">${f2(r['180일 전체 퇴사율'])}</td><td>${esc(r['메모']||'')}</td></tr>`).join('')}</tbody></table></div>
+      <div class="note">퇴사율은 0~1 비율로 표기합니다 (점수가 확률로 읽히지 않도록 % 표기를 쓰지 않음).</div>`;
+    for (const k of ['AUC','교차검증','반례']) V.filter(r=>r['구분']===k).forEach(r=>{
+      h += `<div class="${k==='교차검증'?'emph':'memo-line'}"><b>${esc(k)}</b> · ${esc(r['메모']||'')}${k==='교차검증'?' <span class="tag">맨 위 한계 문구의 근거</span>':''}</div>`; });
+  }
+  const CK = DATA.checks || [];
+  h += `<h3>데이터 점검</h3><div class="tablewrap" style="max-height:none"><table><thead><tr><th>점검 항목</th><th>시트</th><th class="r">건수</th><th>내용</th></tr></thead><tbody>
+    ${CK.map(r=>`<tr><td>${esc(r['점검 항목'])}</td><td>${esc(r['시트'])}</td><td class="r num">${esc(r['건수'])}</td><td>${esc(r['내용'])}</td></tr>`).join('')}</tbody></table></div>
+    <h3>분석의 한계</h3>${by('한계').map(r=>`<div class="memo-line"><b>${esc(r['항목'])}</b> · ${esc(r['설명'])}</div>`).join('')}`;
+  $('#detail').innerHTML = h;
+}
+
+function renderAll(){
+  const rows = filtered();
+  renderKpi(rows); renderTable(rows); renderDist(rows); renderHeat(); renderTrend();
+}
+renderDetail(); renderAll(); setBannerH();
+
+// =====================================================================  공유용
+function renderShare(){
+  const S = DATA.summary, O = DATA.orgs;
+  const tot = GRADES.reduce((a,g)=>a+(S[g+' 인원']||0),0);
+  const ds = [...new Set(O.filter(o=>o['조직 단위']==='본부').map(o=>o['본부']))];
+  const extraDiv = [...new Set(O.filter(o=>o['조직 단위']==='팀' && !ds.includes(o['본부'])).map(o=>o['본부']))];
+  const order = [];
+  ds.concat(extraDiv).forEach(d=>{ const b = O.find(o=>o['조직 단위']==='본부' && o['본부']===d); if (b) order.push(b);
+    O.filter(o=>o['조직 단위']==='팀' && o['본부']===d).forEach(t=>order.push(t)); });
+  $('#app').innerHTML = `<h1>퇴직 위험 부서 요약 <span class="tag">공유용</span></h1>
+  <section class="panel"><h2>전사 위험 등급 인원</h2><div class="cards" style="grid-template-columns:repeat(4,minmax(140px,1fr))">
+    <div class="card"><div class="k">총인원 (기준일 ${esc(S['기준일'])})</div><div class="v num">${tot}</div><div class="s">${esc(S['기준 버전'])}</div></div>
+    ${GRADES.map(g=>`<div class="card ${{'상':'hi','중':'mid','하':'lo'}[g]}"><div class="k">${gradeBadge(g)}</div><div class="v num">${S[g+' 인원']}</div></div>`).join('')}</div></section>
+  <section class="panel"><h2>부서별 위험 요약</h2>
+    <div class="tablewrap" style="max-height:none"><table class="heat"><thead><tr><th>조직</th><th class="r">인원</th><th class="r">상</th><th class="r">중</th><th class="r">하</th><th class="r">상 비율</th><th>조직 등급</th><th>두드러진 요인</th><th>권고 행동</th></tr></thead><tbody>
+    ${order.length ? order.map(o=>`<tr class="${o['조직 단위']==='팀'?'team':''}"><td>${esc(o['조직 단위']==='팀'?o['팀']:o['본부'])}</td><td class="num">${o['인원']}</td><td class="num">${o['상']}</td><td class="num">${o['중']}</td><td class="num">${o['하']}</td>
+      <td class="num">${pct(o['상 비율'])}</td><td style="text-align:left">${gradeBadge(o['조직 등급'])}</td><td style="text-align:left">${esc(o['두드러진 요인']||'')}</td><td style="text-align:left">${esc(o['권고 행동']||'')}</td></tr>`).join('')
+      : '<tr><td colspan="9" class="cell-hid">표시할 수 있는 조직이 없음 (모두 5명 미만)</td></tr>'}
+    </tbody></table></div>
+    <div class="note">5명 미만 조직 ${DATA.hidden_orgs}개는 표시하지 않음. 조직 등급: 5명 이상 조직만, 상 비율 25% 이상 상 · 10% 이상 중 · 나머지 하.</div></section>
+  <div class="foot">공유용 화면은 부서 요약만 담습니다. 직원별 정보·HR 메모·원본 집계·상세 분석은 넣지 않았습니다.</div>`;
+}
+})();
+</script>
+</body>
+</html>
