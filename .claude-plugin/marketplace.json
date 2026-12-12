@@ -1,15 +1,15 @@
 {
   "name": "hr-team",
-  "description": "HR 퇴직 위험 분석과 대시보드 스킬 묶음 (hr-plugin)",
+  "description": "HR 퇴직 위험 분석과 대시보드 스킬 묶음 (m32k-hr-risk)",
   "owner": {
     "name": "M32k"
   },
   "plugins": [
     {
-      "name": "hr-plugin",
+      "name": "m32k-hr-risk",
       "source": "./",
-      "description": "HR 퇴직 위험 분석(hr-risk)과 대시보드(make-dashboard) 플러그인",
-      "version": "0.1.4"
+      "description": "HR 퇴직 위험 분석(hr-risk)과 대시보드(make-dashboard) 스킬. 학습용 예제: 기준은 합성 데이터로 만들었다.",
+      "version": "0.1.5"
     }
   ]
 }

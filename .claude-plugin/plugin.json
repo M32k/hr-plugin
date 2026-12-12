@@ -1,11 +1,13 @@
 {
-  "name": "hr-plugin",
-  "version": "0.1.4",
-  "description": "HR 퇴직 위험 분석(hr-risk)과 대시보드(make-dashboard) 플러그인",
+  "name": "m32k-hr-risk",
+  "version": "0.1.5",
+  "description": "HR 퇴직 위험 분석(hr-risk)과 대시보드(make-dashboard) 스킬. 학습용 예제: 기준은 합성 데이터로 만들었다.",
   "author": {
     "name": "M32k",
     "url": "https://github.com/M32k"
   },
+  "license": "MIT",
+  "repository": "https://github.com/M32k/hr-plugin",
   "skills": [
     "./hr-risk",
     "./make-dashboard"
