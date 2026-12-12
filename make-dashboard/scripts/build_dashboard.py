@@ -172,6 +172,17 @@ def build_data(res, raw, raw_reason, generated):
     return meta, summary, orgs, criteria
 
 
+def evidence_of(s, criteria):
+    """'근거 점수' 시트(규격 1.3)를 지표 목록 + 코드별 점수로 묶는다. 없으면 None (화면은 근거 상세만 뺀다)."""
+    rows = s.get(ci.EVIDENCE)
+    if not rows:
+        return None
+    names = [k for k in rows[0] if k != '익명 코드']
+    crit = {r['항목']: r for r in criteria if r.get('구분') == '지표'}
+    inds = [{'name': n, 'w': crit.get(n, {}).get('값'), 'desc': crit.get(n, {}).get('설명')} for n in names]
+    return {'ind': inds, 'rows': {r['익명 코드']: [clean(r[n]) for n in names] for r in rows}}
+
+
 def embed(template, data):
     js = json.dumps(data, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
     out = template.replace('/*__DASHBOARD_DATA__*/null', js)
@@ -181,7 +192,7 @@ def embed(template, data):
 
 def main():
     ap = argparse.ArgumentParser(description='hr-risk 결과 엑셀 → dashboard.html, dashboard_share.html')
-    ap.add_argument('--result', required=True, help='퇴직위험_결과_YYYYMM.xlsx (hr-risk 결과, 규격 1.2)')
+    ap.add_argument('--result', required=True, help='퇴직위험_결과_YYYYMM.xlsx (hr-risk 결과, 규격 1.2·1.3)')
     ap.add_argument('--raw', help='같은 달 원본 인사 데이터 엑셀 (없어도 됨)')
     ap.add_argument('--out-dir', help='결과 폴더 (기본: 작업 폴더의 출력/대시보드/YYYYMM)')
     a = ap.parse_args()
@@ -212,7 +223,11 @@ def main():
         'criteria': criteria,
         'validation': rows_clean(s['검증']) if '검증' in s else None,
         'raw': raw,
+        'evidence': evidence_of(s, criteria),
+        'small_orgs': [{k: o.get(k) for k in ('조직 단위', '본부', '팀', '인원')} for o in orgs
+                       if isinstance(o.get('인원'), (int, float)) and o['인원'] < K_MIN],
     }
+    meta['spec'] = '1.3' if internal['evidence'] else '1.2'
     shown = [o for o in orgs if isinstance(o.get('인원'), (int, float)) and o['인원'] >= K_MIN]
     share = {
         'mode': 'share',

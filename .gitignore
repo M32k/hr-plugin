@@ -25,3 +25,4 @@ dashboard*.html
 .smbdelete*
 ab_test/
 submit/
+compare/

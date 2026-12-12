@@ -19,7 +19,7 @@ sys.dont_write_bytecode = True  # 스킬 폴더에 __pycache__를 만들지 않�
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from nfc_path import ensure_dir, nfc, resolve  # noqa: E402,F401  한글 경로 NFC/NFD 정규화 (이 스킬의 scripts/에 있음)
 
-SPEC_VERSION = '1.2'
+SPEC_VERSION = '1.3'  # 1.2 결과(근거 점수 시트 없음)도 받는다
 
 # 규격 1.2의 시트·열 이름과 순서
 SPEC = {
@@ -33,7 +33,8 @@ SPEC = {
            '180일 자발 퇴사율', '180일 전체 퇴사율', '메모'],
 }
 REQUIRED_SHEETS = ['요약', '직원별 위험', '조직별 위험', '데이터 점검', '산정 기준']
-OPTIONAL_SHEETS = ['검증']
+OPTIONAL_SHEETS = ['검증', '근거 점수']
+EVIDENCE = '근거 점수'  # 열: 익명 코드 + 점수에 쓰는 지표 이름(산정 기준의 지표 항목)
 VALIDATION_KINDS = ['등급별', '전체', 'AUC', '교차검증', '반례']
 SUMMARY_ITEMS = ['요약 1', '요약 2', '요약 3', '예측 질문', '기준일', '기준 버전', '상 인원', '중 인원', '하 인원',
                  '전월 대비', '주의 조직', '주요 사유 분포', '권고 행동', '안내']
@@ -112,10 +113,13 @@ def load_result(path):
             continue
         header, rows = read_sheet(wb[names[s]])
         pii += [f'{s}.{h}' for h in header if h and nfc(h).lower() in PII_HEADERS]
-        if header != SPEC[s]:
+        if s == EVIDENCE:
+            if not header or header[0] != '익명 코드':
+                problems.append(f"'{s}' 시트 첫 열이 '익명 코드'가 아님 — 파일: {header[:3]}")
+        elif header != SPEC[s]:
             problems.append(f"'{s}' 열이 규격과 다름 — 규격: {SPEC[s]} / 파일: {header}")
         sheets[s] = rows
-    extra = [n for n in names if n not in SPEC]
+    extra = [n for n in names if n not in SPEC and n != EVIDENCE]
     if extra:
         problems.append(f'규격에 없는 시트: {extra}')
     if pii:
@@ -132,6 +136,14 @@ def load_result(path):
                         if r['등급'] not in ('상', '중', '하') and str(r['등급'] or '').strip() != ''})
     if bad_grade:
         raise Stop(f"'직원별 위험' 시트의 등급 값 {bad_grade}은 규격에 없습니다 (상·중·하 또는 빈칸)")
+    if sheets.get(EVIDENCE):
+        inds = {r['항목'] for r in sheets['산정 기준'] if r['구분'] == '지표'}
+        unknown = [k for k in sheets[EVIDENCE][0] if k != '익명 코드' and k not in inds]
+        codes_e = [r['익명 코드'] for r in sheets[EVIDENCE]]
+        codes_w = [r['익명 코드'] for r in sheets['직원별 위험']]
+        if unknown or sorted(codes_e) != sorted(codes_w):
+            raise Stop(f"'근거 점수' 시트가 규격 {SPEC_VERSION}와 다름 — 산정 기준에 없는 지표 {unknown}, "
+                       f"직원별 위험과 익명 코드 일치 {sorted(codes_e) == sorted(codes_w)}")
     summary = {r['항목']: r['내용'] for r in sheets['요약']}
     missing = [k for k in SUMMARY_ITEMS if k not in summary]
     if missing:

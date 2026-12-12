@@ -94,6 +94,29 @@ details.detail>summary{cursor:pointer;font-size:16px;font-weight:600}
 .emph{border-left:3px solid var(--lack);background:var(--panel-2);padding:8px 12px;border-radius:0 6px 6px 0;margin:6px 0}
 .memo-line{background:var(--panel-2);padding:8px 12px;border-radius:6px;margin:6px 0}
 .foot{color:var(--text-3);font-size:12px;margin-top:20px}
+.concl{background:linear-gradient(180deg,#2b2426,#232326);border:1px solid #5a3a3a}
+.concl .head{font-size:20px;font-weight:700;margin:2px 0 10px}
+.concl .head b{color:#ff8f8b}
+.concl ol{margin:0;padding-left:20px} .concl li{margin:6px 0}
+.concl .lbl{display:inline-block;min-width:74px;color:var(--text-2);font-size:12px}
+.ok{color:#6fd3a5;font-weight:600} .ng{color:#ff8f8b;font-weight:600} .warn{color:var(--mid);font-weight:600}
+.steps{display:grid;grid-template-columns:110px 1fr 200px;gap:8px 12px;align-items:center;margin:8px 0}
+.steps .track{position:relative;height:22px;background:var(--panel-2);border-radius:5px}
+.steps .fill{position:absolute;left:0;top:0;bottom:0;border-radius:5px}
+.steps .avg{position:absolute;top:-4px;bottom:-4px;border-left:2px dashed var(--ref)}
+.steps .ci{position:absolute;top:10px;height:2px;background:var(--text)}
+.verdict{display:grid;grid-template-columns:repeat(3,minmax(180px,1fr));gap:10px;margin-top:12px}
+.verdict .card .v{font-size:22px}
+.small-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+tr[data-code]{cursor:pointer}
+tr[data-code].sel td{background:#2c3340}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(560px,96vw);background:#1d1e21;border-left:1px solid var(--line);z-index:90;overflow:auto;padding:18px 20px;box-shadow:-12px 0 30px rgba(0,0,0,.45);display:none}
+.drawer.open{display:block}
+.drawer .x{position:absolute;top:12px;right:14px}
+.ev-row{display:grid;grid-template-columns:150px 1fr 54px;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--grid)}
+.ev-row .nm{font-size:12px} .ev-row .nm small{display:block;color:var(--text-3)}
+.ev-legend{display:flex;gap:12px;font-size:12px;color:var(--text-2);margin:6px 0 2px}
+.ev-legend i{display:inline-block;width:12px;height:8px;border-radius:2px;margin-right:4px;vertical-align:middle}
 @media (max-width:900px){.cards{grid-template-columns:repeat(2,1fr)}.dist-row{grid-template-columns:120px 1fr}.dist-row .side{grid-column:1/-1}}
 </style>
 </head>
@@ -185,13 +208,17 @@ app.innerHTML = `
     <label><input type="checkbox" id="f-over"> 차기 확인일 지남</label></span>
   <button id="f-reset">필터 초기화</button>
 </div>
-<section class="panel" id="p1"><h2>1. 핵심 요약</h2><div id="kpi"></div></section>
-<section class="panel" id="p2"><h2>2. 직원별 현황 <span class="tag">모든 필터 적용</span></h2><div id="emp"></div></section>
-<section class="panel" id="p3"><h2>3. 조직 단위 분석</h2>
+<section class="panel concl" id="p0"><h2>1. 결론 — 이번 달 먼저 할 일 <span class="tag">결과 엑셀 값 그대로 · 필터 미적용</span></h2><div id="concl"></div></section>
+<section class="panel" id="p1"><h2>2. 등급별 인원 <span class="tag">상 = 상위 위험 · 중 = 중간 · 하 = 하위</span></h2><div id="kpi"></div></section>
+<section class="panel" id="p-val"><h2>3. 검증 — 등급이 실제 퇴사 순서와 맞는가 <span class="tag">필터 미적용</span></h2><div id="val"></div></section>
+<section class="panel" id="p3"><h2>4. 조직 단위 분석</h2>
   <h3 id="dist-h">위험 등급 분포</h3><div id="dist"></div>
+  <h3>소규모 조직 (5명 미만) <span class="tag">등급·요인을 매기지 않고 따로 표기</span></h3><div id="small"></div>
   <h3>부서별 HR 지표 히트맵 <span class="tag">부서 필터만 적용됨 (원본 조직 집계)</span></h3><div id="heat"></div></section>
-<section class="panel" id="p4"><h2>4. 월간 변화 추이 — 부서별 연장근로 시간 <span class="tag">부서 필터만 적용됨 (원본 조직 집계)</span></h2><div id="trend"></div></section>
-<section class="panel" id="p5"><details class="detail"><summary>5. 상세 분석 정보 (가설·검증·데이터 점검·한계)</summary><div id="detail"></div></details></section>
+<section class="panel" id="p2"><h2>5. 직원별 현황 <span class="tag">모든 필터 적용</span> <span class="tag">행을 누르면 근거 점수 상세</span></h2><div id="emp"></div></section>
+<section class="panel" id="p4"><h2>6. 월간 변화 추이 — 부서별 연장근로 시간 <span class="tag">부서 필터만 적용됨 (원본 조직 집계)</span></h2><div id="trend"></div></section>
+<section class="panel" id="p5"><details class="detail"><summary>7. 상세 분석 정보 (가설·지표·데이터 점검·한계)</summary><div id="detail"></div></details></section>
+<aside class="drawer" id="drawer" aria-label="직원 근거 상세"></aside>
 <div class="foot">결과 엑셀: ${esc(M.result_file)} · 이 화면은 결과 엑셀의 점수·등급을 걸러서 보여 주기만 하며 다시 계산하지 않습니다.</div>`;
 
 const fDiv = $('#f-div'), fTeam = $('#f-team');
@@ -222,8 +249,7 @@ function renderKpi(rows){
     <div class="card hi"><div class="k">${gradeBadge('상')}</div><div class="v num">${S['상 인원']}</div><div class="s">현재 필터: ${fc('상')}명<br>그중 데이터 부족 ${lackHi}명 (전체 기준)</div></div>
     <div class="card mid"><div class="k">${gradeBadge('중')}</div><div class="v num">${S['중 인원']}</div><div class="s">현재 필터: ${fc('중')}명</div></div>
     <div class="card lo"><div class="k">${gradeBadge('하')}</div><div class="v num">${S['하 인원']}</div><div class="s">현재 필터: ${fc('하')}명</div></div>
-  </div>
-  <ol class="summary3">${['요약 1','요약 2','요약 3'].map(k=>`<li>${esc(S[k])}</li>`).join('')}</ol>`;
+  </div>`;
 }
 
 // ---------- 2. 직원별 현황
@@ -279,6 +305,8 @@ function renderTable(rows){
   if (box.querySelector('.tablewrap')) box.querySelector('.tablewrap').scrollTop = sc;
   box.querySelectorAll('th.sort').forEach(th => th.onclick = () => { const k = th.dataset.k;
     if (sortKey===k) sortDir = -sortDir; else { sortKey = k; sortDir = ['익명 코드','본부','팀','직급','근속 구간','주요 사유','권고 행동','_담당자','_차기','_상태'].includes(k) ? 1 : -1; } renderAll(); });
+  box.querySelectorAll('tr[data-code]').forEach(tr => { if (tr.dataset.code===openCode) tr.classList.add('sel');
+    tr.onclick = ev => { if (ev.target.closest('input,select,button')) return; openDrawer(tr.dataset.code); }; });
   box.querySelectorAll('tr[data-code] [data-f]').forEach(inp => inp.onchange = () =>
     setMemo(inp.closest('tr').dataset.code, inp.dataset.f, inp.value));
   const r = $('#e-reset'); if (r) r.onclick = resetFilters;
@@ -455,24 +483,7 @@ function renderDetail(){
     ${by('지표').map(r=>{ const zero = r['값']===0 || r['값']==='0';
       return `<tr class="${zero?'dim':''}"><td>${esc(r['항목'])}</td><td class="r num">${esc(r['값'])}</td><td>${esc(r['설명'])}${zero?` <span class="tag">${String(r['설명']).includes('관계 약함')?'관계 약함으로 점수에 안 씀':'점수에 안 씀'}</span>`:''}</td></tr>`; }).join('')}</tbody></table></div>
     <h3>점수에 쓰지 않는 정보</h3>${by('제외 정보').map(r=>`<div class="memo-line">${esc(r['설명'])}</div>`).join('')}
-    <h3>검증 결과</h3>`;
-  const V = DATA.validation;
-  if (!V){ h += `<div class="reason">퇴사 결과가 없는 기준일이라 검증 결과 없음 (hr-risk 규격상 선택 시트)</div>`; }
-  else {
-    const rows = V.filter(r=>r['구분']==='등급별' || r['구분']==='전체');
-    const maxR = Math.max(0.01, ...rows.map(r=>r['신뢰구간 상한']||r['90일 자발 퇴사율']||0));
-    const bar = r => { const w=160, s=v=>(v/maxR*w).toFixed(1), v=r['90일 자발 퇴사율'], lo=r['신뢰구간 하한'], hi=r['신뢰구간 상한'];
-      if (!isNum(v)) return '';
-      return `<svg width="${w+6}" height="14" style="vertical-align:middle"><rect x="0" y="3" width="${s(v)}" height="8" rx="2" fill="${GCOLOR[r['등급']]||'var(--all)'}"/>${isNum(lo)&&isNum(hi)?`<line x1="${s(lo)}" x2="${s(hi)}" y1="7" y2="7" stroke="var(--text)" stroke-width="1.5"/><line x1="${s(lo)}" x2="${s(lo)}" y1="3" y2="11" stroke="var(--text)"/><line x1="${s(hi)}" x2="${s(hi)}" y1="3" y2="11" stroke="var(--text)"/>`:''}</svg>`; };
-    const f2 = v => isNum(v) ? v.toFixed(3).replace(/0+$/,'').replace(/\.$/,'') : '';
-    h += `<div class="tablewrap" style="max-height:none"><table><thead><tr><th>구분</th><th>등급</th><th class="r">인원</th><th class="r">90일 자발 퇴사</th><th>90일 자발 퇴사율 (판단 기준) · 신뢰구간</th><th class="r">180일 자발 (참고)</th><th class="r">180일 전체 (참고)</th><th>메모</th></tr></thead><tbody>
-      ${rows.map(r=>`<tr><td>${esc(r['구분'])}</td><td>${r['등급']?gradeBadge(r['등급']):''}</td><td class="r num">${esc(r['인원'])}</td><td class="r num">${esc(r['90일 자발 퇴사 인원'])}명</td>
-        <td class="num">${bar(r)} ${f2(r['90일 자발 퇴사율'])} <span class="muted">(${f2(r['신뢰구간 하한'])}~${f2(r['신뢰구간 상한'])})</span></td>
-        <td class="r num">${f2(r['180일 자발 퇴사율'])}</td><td class="r num">${f2(r['180일 전체 퇴사율'])}</td><td>${esc(r['메모']||'')}</td></tr>`).join('')}</tbody></table></div>
-      <div class="note">퇴사율은 0~1 비율로 표기합니다 (점수가 확률로 읽히지 않도록 % 표기를 쓰지 않음).</div>`;
-    for (const k of ['AUC','교차검증','반례']) V.filter(r=>r['구분']===k).forEach(r=>{
-      h += `<div class="${k==='교차검증'?'emph':'memo-line'}"><b>${esc(k)}</b> · ${esc(r['메모']||'')}${k==='교차검증'?' <span class="tag">맨 위 한계 문구의 근거</span>':''}</div>`; });
-  }
+    <h3>검증 결과</h3><div class="note">3장 '검증'에 있습니다.</div>`;
   const CK = DATA.checks || [];
   h += `<h3>데이터 점검</h3><div class="tablewrap" style="max-height:none"><table><thead><tr><th>점검 항목</th><th>시트</th><th class="r">건수</th><th>내용</th></tr></thead><tbody>
     ${CK.map(r=>`<tr><td>${esc(r['점검 항목'])}</td><td>${esc(r['시트'])}</td><td class="r num">${esc(r['건수'])}</td><td>${esc(r['내용'])}</td></tr>`).join('')}</tbody></table></div>
@@ -480,11 +491,101 @@ function renderDetail(){
   $('#detail').innerHTML = h;
 }
 
+// ---------- 1. 결론 (결론 먼저, 근거는 아래 장에서)
+function valRows(){ const V = DATA.validation || []; return {g: GRADES.map(g=>V.find(r=>r['구분']==='등급별' && r['등급']===g)).filter(Boolean),
+  all: V.find(r=>r['구분']==='전체'), cv: V.find(r=>r['구분']==='교차검증'), auc: V.find(r=>r['구분']==='AUC')}; }
+function orderOk(g){ const r = g.map(x=>x['90일 자발 퇴사율']); return r.length===3 && r.every(isNum) ? (r[0]>r[1] && r[1]>r[2] ? 'full' : r[0]>r[2] ? 'part' : 'no') : null; }
+function renderConclusion(){
+  const tot = GRADES.reduce((a,g)=>a+(S[g+' 인원']||0),0) + UNCL();
+  const hot = ORGS.filter(o=>o['조직 단위']==='팀' && o['조직 등급']==='상');
+  const vr = valRows(), ok = orderOk(vr.g);
+  const vtxt = !vr.g.length ? '<span class="warn">퇴사 결과가 없어 검증하지 못함</span>'
+    : `${vr.g.map(r=>`${r['등급']} ${pct(r['90일 자발 퇴사율'])}`).join(' &gt; ')} ${ok==='full'?'<span class="ok">순서 맞음</span>':ok==='part'?'<span class="warn">상&gt;하만 맞음</span>':'<span class="ng">순서 안 맞음</span>'}`
+      + (vr.cv ? ` · <span class="warn">교차검증 기준으로는 구분력 약함</span>` : '');
+  $('#concl').innerHTML = `<div class="head">상위 위험 <b>${S['상 인원']}명</b>(전체 ${tot}명의 ${pct((S['상 인원']||0)/Math.max(1,tot))})을 이번 달 안에 면담하세요.</div>
+  <ol>
+    <li><span class="lbl">먼저 볼 곳</span>${hot.length ? hot.map(o=>`<span class="chip">${esc(o['본부'])} ${esc(o['팀'])} · 상 ${o['상']}/${o['인원']}명</span>`).join('') : '조직 등급이 상인 팀 없음'}</li>
+    <li><span class="lbl">주된 사유</span>${esc(S['주요 사유 분포'])}</li>
+    <li><span class="lbl">할 일</span>${esc(S['권고 행동'])}</li>
+    <li><span class="lbl">믿을 정도</span>${vtxt} — 근거는 3장</li>
+  </ol>
+  <h3>3줄 요약</h3><ol class="summary3">${['요약 1','요약 2','요약 3'].map(k=>`<li>${esc(S[k])}</li>`).join('')}</ol>`;
+}
+
+// ---------- 3. 검증 (등급별 실제 퇴사율 단계 + 정량·정성 판정)
+function renderValidation(){
+  const vr = valRows();
+  if (!vr.g.length){ $('#val').innerHTML = `<div class="reason">퇴사 결과가 없는 기준일이라 검증 결과 없음 (결과 엑셀의 '검증' 시트는 선택)</div>`; return; }
+  const all = vr.all ? vr.all['90일 자발 퇴사율'] : null;
+  const max = Math.max(0.05, ...vr.g.map(r=>r['신뢰구간 상한']||r['90일 자발 퇴사율']||0));
+  const X = v => (v/max*100).toFixed(1)+'%';
+  let h = `<div class="note">같은 기준일의 실제 90일 자발 퇴사 결과로 등급을 대 본 값입니다. 막대 = 퇴사율, 가는 선 = 신뢰구간, 점선 = 전체 평균${isNum(all)?' '+pct(all):''}.</div>`;
+  h += vr.g.map(r=>`<div class="steps"><div>${gradeBadge(r['등급'])} <span class="muted num">${r['인원']}명</span></div>
+    <div class="track"><div class="fill" style="width:${X(r['90일 자발 퇴사율'])};background:${GCOLOR[r['등급']]}"></div>
+      ${isNum(r['신뢰구간 하한'])&&isNum(r['신뢰구간 상한'])?`<div class="ci" style="left:${X(r['신뢰구간 하한'])};width:calc(${X(r['신뢰구간 상한'])} - ${X(r['신뢰구간 하한'])})"></div>`:''}
+      ${isNum(all)?`<div class="avg" style="left:${X(all)}"></div>`:''}</div>
+    <div class="num">${pct(r['90일 자발 퇴사율'])} <span class="muted">(${r['90일 자발 퇴사 인원']}명)</span>${isNum(all)&&all>0?` · 평균의 ${(r['90일 자발 퇴사율']/all).toFixed(1)}배`:''}</div></div>`).join('');
+  const ok = orderOk(vr.g), hi = vr.g[0], lo = vr.g[2];
+  const lift = hi && lo && lo['90일 자발 퇴사율']>0 ? (hi['90일 자발 퇴사율']/lo['90일 자발 퇴사율']).toFixed(1) : '-';
+  const aucTxt = r => r ? String(r['메모']||'').match(/AUC\s*([0-9.]+)/)?.[1] : null;
+  h += `<div class="verdict">
+    <div class="card"><div class="k">순서 판정 (정성)</div><div class="v ${ok==='full'?'ok':ok==='part'?'warn':'ng'}">${ok==='full'?'상 &gt; 중 &gt; 하':ok==='part'?'상 &gt; 하만':'맞지 않음'}</div><div class="s">통과 조건: 상 &gt; 중 &gt; 하 (최소 상 &gt; 하)</div></div>
+    <div class="card"><div class="k">상/하 퇴사율 배수 (정량)</div><div class="v num">${lift}배</div><div class="s">같은 데이터로 잰 값 — 부풀려질 수 있음</div></div>
+    <div class="card"><div class="k">교차검증 AUC (정량)</div><div class="v num ${vr.cv?'warn':''}">${esc(aucTxt(vr.cv) || (DATA.meta.auc ?? '-'))}</div><div class="s">0.5 = 무작위 · 같은 데이터 AUC ${esc(aucTxt(vr.auc) || '-')}</div></div></div>`;
+  for (const k of ['교차검증','반례']) (DATA.validation||[]).filter(r=>r['구분']===k).forEach(r=>{ h += `<div class="${k==='교차검증'?'emph':'memo-line'}"><b>${esc(k)}</b> · ${esc(r['메모']||'')}</div>`; });
+  $('#val').innerHTML = h;
+}
+
+// ---------- 4-나. 소규모 조직 따로 표기
+function renderSmall(){
+  const L = DATA.small_orgs || [];
+  $('#small').innerHTML = L.length ? `<div class="note">5명 미만 조직은 개인이 특정될 수 있어 등급·요인·히트맵을 표시하지 않고 인원만 적습니다. 소속 직원은 직원 표에서 팀이 '비공개'로 나옵니다.</div>
+    <div class="small-list">${L.map(o=>`<span class="chip">${esc(o['조직 단위']==='팀'?o['본부']+' '+o['팀']:o['본부'])} · ${o['인원']}명 · 등급 미표시</span>`).join('')}</div>`
+    : `<div class="note">5명 미만 조직 없음</div>`;
+}
+
+// ---------- 5-가. 직원 근거 상세 (행 클릭)
+let openCode = null;
+const EV = DATA.evidence;
+function avgOf(list){ if (!EV) return null; const n = EV.ind.length; const sum = Array(n).fill(0), cnt = Array(n).fill(0);
+  list.forEach(e=>{ const r = EV.rows[e['익명 코드']]; if (!r) return; r.forEach((v,i)=>{ if (isNum(v)){ sum[i]+=v; cnt[i]++; } }); });
+  return sum.map((s,i)=>cnt[i] ? s/cnt[i] : null); }
+function openDrawer(code){
+  openCode = code; const e = EMP.find(x=>x['익명 코드']===code); const d = $('#drawer'); if (!e) return;
+  let h = `<button class="x" id="dr-x">닫기 ✕</button><h2>${esc(code)} ${gradeBadge(e['등급'])}${e['데이터 부족']==='데이터 부족'?'<span class="lack">데이터 부족</span>':''}</h2>
+    <div class="note">${esc(e['본부'])} · ${esc(e['팀'])} · ${esc(e['직급'])} · 점수 <b class="num">${isNum(e['점수'])?e['점수'].toFixed(1):'-'}</b> (전사 백분위 ${isNum(e['전사 백분위'])?e['전사 백분위'].toFixed(1)+'%':'-'}) · 데이터 충족률 ${esc(e['데이터 충족률'])}</div>
+    <h3>결론</h3><div class="memo-line">${esc(e['권고 행동'])}</div>
+    <h3>근거 — 주요 사유</h3><div>${String(e['주요 사유']||'').split(' · ').filter(Boolean).map(r=>`<span class="chip">${esc(r)}</span>`).join('') || '<span class="muted">기준 분포 상위 25% 안에 드는 지표 없음</span>'}</div>
+    <h3>근거 점수 — 지표별 0~5점 <span class="tag">결과 엑셀 '근거 점수' 값 그대로</span></h3>`;
+  if (!EV){ h += `<div class="reason">결과 엑셀에 '근거 점수' 시트가 없습니다(규격 1.2). hr-risk를 0.2.0 이상으로 다시 실행하면 지표별 근거가 나옵니다.</div>`; }
+  else {
+    const me = EV.rows[code] || [];
+    const teamL = e['팀']!=='비공개' ? EMP.filter(x=>x['본부']===e['본부'] && x['팀']===e['팀']) : [];
+    const team = teamL.length>=5 ? avgOf(teamL) : null, all = avgOf(EMP);
+    const wsum = EV.ind.reduce((a,i,k)=>a+(isNum(me[k])&&isNum(i.w)?i.w:0),0);
+    h += `<div class="ev-legend"><span><i style="background:${GCOLOR[e['등급']]||'var(--s1)'}"></i>이 직원</span>${team?`<span><i style="background:var(--s1)"></i>팀 평균(${esc(e['팀'])})</span>`:''}<span><i style="background:var(--all)"></i>전사 평균</span><span>점선 3.75 = 주요 사유에 적히는 선(상위 25%)</span></div>`;
+    const order = EV.ind.map((i,k)=>k).sort((a,b)=>((me[b]??-1)*(EV.ind[b].w||0))-((me[a]??-1)*(EV.ind[a].w||0)));
+    for (const k of order){ const i = EV.ind[k], v = me[k];
+      const bar = (val, col, top) => isNum(val) ? `<rect x="0" y="${top}" width="${(val/5*100).toFixed(1)}%" height="6" rx="2" fill="${col}"/>` : '';
+      const contrib = isNum(v)&&isNum(i.w)&&wsum ? (v/5*i.w/wsum*100) : null;
+      h += `<div class="ev-row"><div class="nm">${esc(i.name)}<small>가중치 ${esc(i.w)} · ${esc(String(i.desc||'').split('·')[0])}</small></div>
+        <svg width="100%" height="26" preserveAspectRatio="none">${bar(v, GCOLOR[e['등급']]||'var(--s1)', 1)}${team?bar(team[k],'var(--s1)',10):''}${bar(all[k],'var(--all)',19)}
+          <line x1="75%" x2="75%" y1="0" y2="26" stroke="var(--ref)" stroke-dasharray="2 2"/></svg>
+        <div class="num" style="text-align:right">${isNum(v)?v.toFixed(1):'<span class="muted">없음</span>'}<br><span class="muted" style="font-size:11px">${contrib!=null?'+'+contrib.toFixed(1)+'점':''}</span></div></div>`; }
+    h += `<div class="note">오른쪽 아래 '+n점' = 이 지표가 점수(0~100)에 보탠 몫. 값이 없는 지표는 빼고 나머지 가중치로 계산합니다. 팀 평균은 5명 이상 팀일 때만 그립니다.</div>`;
+  }
+  d.innerHTML = h; d.classList.add('open');
+  $('#dr-x').onclick = closeDrawer;
+  document.querySelectorAll('tr[data-code]').forEach(tr=>tr.classList.toggle('sel', tr.dataset.code===code));
+}
+function closeDrawer(){ openCode = null; $('#drawer').classList.remove('open'); document.querySelectorAll('tr.sel').forEach(t=>t.classList.remove('sel')); }
+document.addEventListener('keydown', ev => { if (ev.key==='Escape') closeDrawer(); });
+
 function renderAll(){
   const rows = filtered();
   renderKpi(rows); renderTable(rows); renderDist(rows); renderHeat(); renderTrend();
 }
-renderDetail(); renderAll(); setBannerH();
+renderConclusion(); renderValidation(); renderSmall(); renderDetail(); renderAll(); setBannerH();
 
 // =====================================================================  공유용
 function renderShare(){

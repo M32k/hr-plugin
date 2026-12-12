@@ -142,6 +142,12 @@ emp = pd.DataFrame({'익명 코드': pd.Series(code_of), '등급': T, '데이터
     '본부': g['본부'], '팀': g['팀'], '직급': g['직급'], '근속 구간': tb, '주요 사유': pd.Series(reasons),
     '권고 행동': [act(i) for i in F.index], '데이터 충족률': cov.round(2), '기준 버전': BL['label']}).sort_values('점수', ascending=False)
 
+# ---------- 근거 점수 (규격 1.3): 지표별 위험도 0~1을 0~5점으로. 값이 없는 지표는 빈칸 (0으로 채우지 않음)
+evid = pd.DataFrame({'익명 코드': pd.Series(code_of)})
+for i in spec:
+    evid[NAME[i['key']]] = (R[i['key']] * 5).round(2)
+evid = evid.reindex(emp.index)
+
 # ---------- 조직별
 rows = []
 gap_all = R.mean()
@@ -250,7 +256,7 @@ wb = Workbook(); wb.remove(wb.active)
 FILL = {'상': 'F8D7DA', '중': 'FFF3CD', '하': 'E2F0E6'}
 for name, df, wid in [('요약', summ, {'항목': 14, '내용': 110}), ('직원별 위험', emp, {'주요 사유': 60, '권고 행동': 45, '본부': 13, '팀': 12, '기준 버전': 18}),
                       ('조직별 위험', org, {'두드러진 요인': 45, '권고 행동': 40, '본부': 13, '팀': 12}), ('데이터 점검', dchk, {'시트': 28, '내용': 60, '점검 항목': 16}),
-                      ('산정 기준', sbd, {'항목': 30, '값': 22, '설명': 90})] + ([('검증', val, {'메모': 80})] if val is not None else []):
+                      ('산정 기준', sbd, {'항목': 30, '값': 22, '설명': 90})] + ([('검증', val, {'메모': 80})] if val is not None else []) + [('근거 점수', evid, {'익명 코드': 11})]:
     ws = wb.create_sheet(name); ws.append(list(df.columns))
     for r in df.itertuples(index=False): ws.append([None if (isinstance(v, float) and np.isnan(v)) else v for v in r])
     for j, c in enumerate(df.columns, 1):
