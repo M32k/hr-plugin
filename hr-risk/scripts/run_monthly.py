@@ -278,6 +278,16 @@ print('== 결과 안내')
 print('[3줄 요약]'); [print(f'{k}. {t}') for k, t in enumerate([s1, s2, s3], 1)]
 print(f"[등급별 인원] 상 {cnt.get('상',0)} / 중 {cnt.get('중',0)} / 하 {cnt.get('하',0)} · 데이터 부족 {low_all}명 (그중 상 {low_hi}명)")
 print(f'[결과 파일] {nfc(OUT)}  ·  대조표: {nfc(MAP)} (별도 보관)' + (' — 기존 파일을 덮어씀(--force)' if _exist else ''))
-print('[데이터 점검 경고]'); [print(f'- {r.시트}: {r.내용}') for r in warn.itertuples()]
+print(f'[데이터 점검 경고] {len(warn)}건 (전체는 결과 엑셀 \'데이터 점검\' 시트)'); [print(f'- {r.시트}: {r.내용}') for r in warn.head(5).itertuples()]
 print(f"[기준] {BL['label']} (상 {HI}점 이상, 중 {MID}점 이상) · 점수는 퇴사 확률이 아니라 위험 순위입니다.")
 print(f"[기준 한계] {BL.get('limitation', '')}")
+
+# ---------- 식별 정보 검사 (결과를 넘기기 전 — 같은 실행 안에서 한다)
+import subprocess
+_r = subprocess.run([sys.executable, os.path.join(SK, 'scripts', 'check_pii.py'), SRC, OUT], capture_output=True, text=True)
+_last = (_r.stdout.strip().splitlines() or [''])[-1]
+if _r.returncode == 0:
+    print(f'[식별 정보 검사] 통과 — {_last}')
+else:
+    print(f'[식별 정보 검사] 실패(종료 코드 {_r.returncode}) — 결과를 넘기지 마세요.\n{_r.stdout}{_r.stderr}')
+    sys.exit(_r.returncode)

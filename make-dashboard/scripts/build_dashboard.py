@@ -183,6 +183,31 @@ def evidence_of(s, criteria):
     return {'ind': inds, 'rows': {r['익명 코드']: [clean(r[n]) for n in names] for r in rows}}
 
 
+SECTION_ORDER = ['p0', 'p1', 'p-val', 'p3', 'p2', 'p4', 'p5']  # 1 결론 · 2 등급 인원 · 3 검증 · 4 조직 · 5 직원 · 6 추이 · 7 상세
+
+
+def screen_checks(tpl, internal, share, html_internal, html_share, rows):
+    """화면 검수 1~5를 브라우저 없이 확인한다. 실패 문구 목록을 돌려준다 (빈 목록 = 통과)."""
+    import re
+    bad = []
+    pos = [tpl.find(f'id="{i}"') for i in SECTION_ORDER]
+    if min(pos) < 0 or pos != sorted(pos):
+        bad.append('1 결론 먼저·번호 순서: 템플릿의 장 순서가 1~7과 다름')
+    src = {r['익명 코드']: (r['점수'], r['등급']) for r in rows}
+    emb = {e['익명 코드']: (e['점수'], e['등급'] if e['등급'] != '미분류' else None) for e in internal['employees']}
+    if any(src[c][0] != emb[c][0] for c in src) or len(src) != len(emb):
+        bad.append('2 점수 그대로: 화면 데이터의 점수가 결과 엑셀과 다름')
+    ev = internal.get('evidence')
+    if ev and set(ev['rows']) != set(src):
+        bad.append('3 근거 상세: 근거 점수가 없는 직원이 있음')
+    if 'evidence' in share or 'employees' in share or '근거 점수' in json.dumps(share, ensure_ascii=False):
+        bad.append('4 공유본: 직원 행·근거 점수가 들어 있음')
+    for label, h in (('내부본', html_internal), ('공유본', html_share)):
+        if re.search(r'(src|href)\s*=\s*["\']https?://|fetch\(|XMLHttpRequest', h):
+            bad.append(f'5 외부 요청: {label}에 외부 주소·요청 코드가 있음')
+    return bad
+
+
 def embed(template, data):
     js = json.dumps(data, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
     out = template.replace('/*__DASHBOARD_DATA__*/null', js)
@@ -243,8 +268,9 @@ def main():
     html_internal = embed(tpl, internal)
     html_share = embed(tpl, share)
 
-    # 생성 후 검사 — 걸리면 아무 파일도 쓰지 않는다
+    # 생성 후 검사 — 걸리면 아무 파일도 쓰지 않는다 (식별 정보 + 화면 검수 1~5)
     problems = co.check_html(html_internal, html_share, raw_path)
+    problems += screen_checks(tpl, internal, share, html_internal, html_share, s['직원별 위험'])
     if problems:
         for p in problems:
             print(f'멈춤: {p}', file=sys.stderr)
@@ -257,6 +283,8 @@ def main():
         with open(os.path.join(out, name), 'w', encoding='utf-8') as f:
             f.write(html)
     print(f"완료: 기준일 {meta['asof']} · {meta['version']} · 직원 {len(internal['employees'])}명")
+    print('  화면 검수 1~5 통과 (결론 먼저·번호 순서 / 점수 그대로 / 근거 상세 ' + ('전원' if internal['evidence'] else '없음(규격 1.2) — 안내 문구로 대체')
+          + ' / 공유본에 직원 정보 없음 / 외부 요청 0) · 식별 정보 검사 통과')
     print(f"  내부용: {nfc(os.path.join(out, 'dashboard.html'))}")
     print(f"  공유용: {nfc(os.path.join(out, 'dashboard_share.html'))} (부서 요약만, 5명 미만 조직 {share['hidden_orgs']}개 가림)")
     if raw is None:
