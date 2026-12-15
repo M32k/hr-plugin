@@ -26,3 +26,8 @@ dashboard*.html
 ab_test/
 submit/
 compare/
+# 3주차 실습 폴더 (플러그인에 넣지 않음)
+week3/
+.claude/agents/.omc/
+data/
+.claude/settings.json

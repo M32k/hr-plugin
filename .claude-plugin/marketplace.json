@@ -9,7 +9,7 @@
       "name": "m32k-hr-risk",
       "source": "./",
       "description": "HR 퇴직 위험 분석(hr-risk)과 대시보드(make-dashboard) 스킬. 학습용 예제: 기준은 합성 데이터로 만들었다.",
-      "version": "0.3.0"
+      "version": "0.4.0"
     }
   ]
 }
