@@ -344,6 +344,7 @@ function importMemo(file){
 
 // ---------- 3-가. 위험 등급 분포
 function orgRow(unit, d, t){ return ORGS.find(o=>o['조직 단위']===unit && o['본부']===d && (unit==='본부' || o['팀']===t)); }
+const isSmall = o => !o || o['인원'] < 5 || o['조직 등급'] === '-';   // 5명 미만 조직: 인원만 보여 준다
 function renderDist(rows){
   const act = nonDeptActive();
   const base = EMP.filter(passOther);  // 부서 필터는 어떤 조직 막대를 보일지만 정함
@@ -361,6 +362,11 @@ function renderDist(rows){
   $('#dist-h').innerHTML = `위험 등급 분포 <span class="tag">${act ? '등급·검색·확인 상태 필터 적용 — 필터된 직원 수를 셈' : "결과 엑셀 '조직별 위험' 값"}</span>`;
   let html = `<div class="note">조직 등급과 두드러진 요인은 결과 엑셀 값 그대로이며 필터로 다시 매기지 않습니다.</div>`;
   for (const it of items){
+    if (it.org && isSmall(it.org)){
+      html += `<div class="dist-row${it.team?' team':''}"><div class="name">${esc(it.label)} <span class="muted num">${it.org['인원']}명</span></div>
+        <div class="muted" style="font-size:12px">5명 미만 조직이라 가림</div><div class="side">등급 미표시</div></div>`;
+      continue;
+    }
     const tot = GRADES.reduce((a,g)=>a+it.cnt[g],0);
     const seg = GRADES.filter(g=>it.cnt[g]>0).map(g=>`<span style="width:${it.cnt[g]/max*100}%;background:${GCOLOR[g]}" data-tip="${esc(it.label)} · ${g} ${it.cnt[g]}명"></span>`).join('');
     const side = it.org ? `조직 등급 ${gradeBadge(it.org['조직 등급'])} · 상 비율 ${pct(it.org['상 비율'])}<br>${it.org['두드러진 요인'] ? esc(it.org['두드러진 요인']) : (it.org['조직 등급']==='-' ? '5명 미만 조직이라 요인 표시 안 함' : '')}`
@@ -408,7 +414,7 @@ function renderHeat(){
     const o = orgRow(unit, d, t); if (!o) continue;
     const r = H ? rawOf(H, unit, d, t) : null;
     html += `<tr class="${unit==='팀'?'team':''}"><td>${esc(unit==='본부'?d:t)}</td><td class="num">${o['인원']}</td>
-      <td style="${heatColor(o['상 비율'], allHi)}">${pct(o['상 비율'])}${arrow(o['상 비율'], allHi)}</td>${rawCells(r)}</tr>`;
+      ${isSmall(o) ? '<td class="cell-hid">5명 미만 조직이라 가림</td>' : `<td style="${heatColor(o['상 비율'], allHi)}">${pct(o['상 비율'])}${arrow(o['상 비율'], allHi)}</td>`}${rawCells(r)}</tr>`;
   }
   html += `<tr class="total"><td>전사 평균</td><td class="num">${tot}</td><td>${pct(allHi)}</td>${RAW ? rawCells(all) : '<td class="cell-hid">원본 미제공</td>'.repeat(3)}</tr>`;
   html += `</tbody></table></div><div class="legend"><span><span style="display:inline-block;width:12px;height:12px;background:rgba(var(--up),.5);border-radius:2px;vertical-align:middle"></span> ▲ 전사 평균보다 높음</span>

@@ -76,11 +76,11 @@ Claude Code 입력창에 한 줄씩 넣습니다.
 
 <br/>
 
-현재 버전에서는 아래 시트 11개가 모두 있어야 합니다.
+꼭 필요한 시트는 `v_employees_current` 하나입니다. 나머지는 없으면 그 시트의 지표만 빼고 계산합니다. 다만 점수에 쓰는 **평가, 교육, 설문** 시트가 모두 없으면 점수를 낼 수 없어 멈춥니다. 시트가 많을수록 결과가 정확하니 되도록 모두 넣으세요.
 
 | 시트 | 내용 | 필요한 열 |
 |---|---|---|
-| `v_employees_current` | 재직자 현황 | `employee_id`, `as_of`, `employment_status`, `division_name`, `org_unit_name`, `grade_level`, `grade_title`, `tenure_years` |
+| `v_employees_current` | 재직자 현황 | `employee_id`, `as_of`, `employment_status`, `division_name`, `org_unit_name`, `grade_level`, `tenure_years` (`grade_title`은 선택) |
 | `v_attendance_monthly` | 월별 근태 | `employee_id`, `pay_month`, `overtime_hours`, `late_count`, `absent_days` |
 | `hr_performance_reviews` | 평가 | `employee_id`, `final_rating`, `self_score`, `finalized_at`, `status` |
 | `hr_compensation_history` | 보상 | `employee_id`, `effective_from`, `base_annual_krw10k`, `band_min_krw10k`, `band_max_krw10k`, `change_pct`, `change_reason` |
@@ -220,7 +220,7 @@ flowchart LR
 
 - **스크립트는 데이터를 외부로 보내지 않습니다.** 네트워크에 접속하지 않고, 대시보드도 인터넷 없이 열립니다. 스킬을 실행하는 Claude와의 대화 내용은 사용 중인 Claude 서비스의 정책을 따릅니다.
 - **결과에 이름과 사번을 넣지 않습니다.** 생년, 직책, 입사일도 뺍니다. 결과를 넘기기 전에 원본의 실제 이름·사번과 대조해 검사합니다.
-- **5명 미만 조직에는 등급을 매기지 않습니다.** 공유용 화면에서는 아예 뺍니다.
+- **5명 미만 조직에는 등급을 매기지 않습니다.** 내부용 화면에는 인원만 적고, 공유용 화면에서는 아예 뺍니다.
 - **실수로 공유하는 것을 막습니다.** Claude가 공유 명령(`share_dashboard`)을 실행하거나 `.xlsx`가 적힌 `git add`·`git commit` 명령을 실행하려 하면 거부합니다.
 
 > [!CAUTION]
@@ -255,10 +255,17 @@ flowchart LR
 | `비밀 값 파일 없음` | 이 폴더에서 처음 실행이라면 Claude에게 "처음 실행이야"라고 알려 주세요. 처음이 아니라면 백업한 파일을 `비공개/`에 되돌려 놓으세요. |
 | `같은 달 결과 파일이 이미 있습니다` | 덮어써도 된다면 "덮어써도 돼"라고 답하세요. |
 | `기준일이 둘 이상` | 한 달 치 데이터만 남긴 엑셀을 넣으세요. |
-| `KeyError: 'hr_...'` | 엑셀에 그 시트가 없습니다. [필요한 시트](#3-엑셀-넣기)를 확인하세요. |
+| `시트는 있는데 필요한 열이 없음` | 메시지에 나온 열을 엑셀에 추가하세요. [필요한 열](#3-엑셀-넣기)을 확인하세요. |
+| `점수를 계산할 수 있는 지표가 하나도 없습니다` | 평가, 교육, 설문 시트 중 하나 이상을 넣으세요. |
 | `ModuleNotFoundError` | `pip install pandas numpy openpyxl`을 실행하세요. |
 
-새 버전은 `/plugin marketplace update hr-team`으로 받습니다.
+새 버전은 아래 순서로 받습니다.
+
+```
+/plugin marketplace update hr-team
+/plugin update m32k-hr-risk@hr-team
+/reload-plugins
+```
 
 ## 더 알아보기
 
@@ -270,10 +277,11 @@ flowchart LR
 | [파일 형식 계약](monthly-report/reference/CONTRACT.md) | 월간 보고가 남기는 JSON 형식 |
 
 <details>
-<summary><b>변경 기록</b> (현재 0.4.1)</summary>
+<summary><b>변경 기록</b> (현재 0.4.2)</summary>
 
 <br/>
 
+- **0.4.2** 필수가 아닌 시트가 없을 때 오류로 멈추던 문제 수정, 내부용 화면에서 5명 미만 조직의 상 비율 가림, README 새로 씀
 - **0.4.1** 훅 스크립트 실행 권한 수정 (`bash`로 실행)
 - **0.4.0** 월간 보고(`monthly-report`), 서브에이전트 3명, 공유·데이터 업로드 차단 훅 추가
 - **0.3.0** 식별 정보 검사와 화면 검수를 스크립트로 옮겨 토큰 사용 줄임

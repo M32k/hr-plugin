@@ -57,7 +57,53 @@ if _e is None: sys.exit('필수 시트 없음: v_employees_current')
 _miss = [c for c in ['employee_id', 'as_of', 'employment_status', 'division_name', 'org_unit_name', 'grade_level', 'tenure_years'] if c not in _e]
 if _miss: sys.exit(f'필수 열 없음 (v_employees_current): {_miss}')
 if _e['as_of'].nunique() != 1: sys.exit(f"기준일이 둘 이상: {_e['as_of'].value_counts().to_dict()}")
+x = {u.normalize('NFC', k): v for k, v in x.items()}
+if 'grade_title' not in x['v_employees_current']:  # 직급 이름이 없으면 직급 번호로 표시
+    x['v_employees_current']['grade_title'] = 'L' + x['v_employees_current']['grade_level'].astype(str)
+
+# ---------- 없어도 되는 시트: 없으면 그 시트의 지표만 '값 없음'으로 두고 계산한다 (0이나 다른 값으로 메우지 않음)
+# 지표 계산 코드가 그대로 돌도록 사번이 빈 자리 행 하나를 넣었다가, 계산이 끝나면 뺀다. 이 행은 어느 직원의 값도 되지 않는다.
+OPT = {  # 시트: 지표 계산에 쓰는 열
+    'v_attendance_monthly': ['employee_id', 'pay_month', 'overtime_hours', 'late_count', 'absent_days'],
+    'hr_performance_reviews': ['employee_id', 'final_rating', 'self_score', 'finalized_at'],
+    'hr_compensation_history': ['employee_id', 'effective_from', 'base_annual_krw10k', 'band_min_krw10k', 'band_max_krw10k', 'change_pct', 'change_reason'],
+    'hr_promotion_reviews': ['employee_id', 'decided_at', 'result'],
+    'hr_personnel_actions': ['effective_date'],
+    'hr_training_enrollments': ['employee_id', 'completed_at', 'hours'],
+    'hr_surveys': ['survey_id', 'closed_at'],
+    'hr_survey_questions': ['question_id', 'survey_id', 'dimension'],
+    'hr_survey_answers': ['employee_id', 'question_id', 'value'],
+    'hr_survey_responses': ['survey_id', 'employee_id', 'status'],
+}
+_bad = {s: [c for c in cols if c not in x[s]] for s, cols in OPT.items() if s in x}
+_bad = {s: c for s, c in _bad.items() if c}
+if _bad: sys.exit('시트는 있는데 필요한 열이 없음:\n' + '\n'.join(f'  - {s}: {c}' for s, c in _bad.items()))
+MISSING = [s for s in OPT if s not in x]
+_d = str(pd.Timestamp(_e['as_of'].iloc[0]).date())
+_dims = ['보상 인식', '추천의향', '성장', '몰입', '워라밸']
+_blank = {
+    'v_attendance_monthly': [('', _d[:7], np.nan, np.nan, np.nan)],
+    'hr_performance_reviews': [('', 'B', np.nan, _d)],
+    'hr_compensation_history': [('', _d, np.nan, np.nan, np.nan, np.nan, '')],
+    'hr_promotion_reviews': [('', _d, '')],
+    'hr_personnel_actions': [(_d,)],
+    'hr_training_enrollments': [('', _d, 0.0)],
+    'hr_surveys': [('없음', _d)],
+    'hr_survey_questions': [(f'없음{k}', '없음', d) for k, d in enumerate(_dims)],
+    'hr_survey_answers': [('', f'없음{k}', 0.0) for k in range(len(_dims))],
+    'hr_survey_responses': [('없음', '', '')],
+}
+_fill = set(MISSING)
+_sv = {'hr_surveys', 'hr_survey_questions', 'hr_survey_answers'}  # 셋이 다 있어야 설문 점수를 계산할 수 있다
+if _fill & _sv: _fill |= _sv
+for s in _fill: x[s] = pd.DataFrame(_blank[s], columns=OPT[s])
 exec(seg("x = {u.normalize", "lab = x["))
+for s in _fill: del x[s]
+# 기록이 없으면 0으로 세는 지표: 시트가 없을 때는 0이 아니라 '값 없음'이다 (교육 0시간 = 위험으로 잘못 잡히지 않도록)
+if 'hr_training_enrollments' in MISSING: F['train_h'] = np.nan
+if 'hr_promotion_reviews' in MISSING: F['promo_hold'] = np.nan
+if MISSING: chk = [(a_, b_) for a_, b_ in chk if not any(s in a_ for s in MISSING)]
+if _fill & _sv: chk = [(a_, b_) for a_, b_ in chk if '미응답' not in a_]
 exec(seg("def auc(", "MIN_AUC")); exec(seg("GRID =", "spec = decide")); exec(seg("def wilson(", "val_in ="))
 
 # ---------- 입력 확인
@@ -90,7 +136,9 @@ spec = [i for i in BL['indicators'] if i['weight'] > 0]
 dist = {i['key']: i['quantiles'] for i in spec}
 sc, cov = score(F, spec, dist)
 HI, MID = BL['cutpoints']['상_이상'], BL['cutpoints']['중_이상']
-T = tiers(sc, HI, MID)
+if sc.notna().sum() == 0:
+    sys.exit('점수를 계산할 수 있는 지표가 하나도 없습니다 — 결과를 만들지 않고 멈춥니다.\n  없는 시트: ' + (', '.join(MISSING) or '없음 (시트는 있으나 값이 비어 있음)'))
+T = tiers(sc, HI, MID).where(sc.notna(), '')  # 쓸 수 있는 지표가 하나도 없는 직원은 등급을 지어내지 않고 빈칸(미분류)으로 둔다
 pct = (sc.rank(pct=True) * 100).round(1)
 R = pd.DataFrame({i['key']: risk(F[i['key']], dist[i['key']], i['direction'], i['zero_is_safe']) for i in spec})
 W = pd.Series({i['key']: i['weight'] for i in spec})
@@ -114,7 +162,7 @@ for i in F.index:
 e = x['v_employees_current'].set_index('employee_id')
 cdays = (pd.to_datetime(e.contract_end_date, errors='coerce') - asof).dt.days if 'contract_end_date' in e else pd.Series(np.nan, index=e.index)
 def act(i):
-    a = [ACT_TIER[T[i]]] + [ACT_EMP[c] for c in cats[i]]
+    a = [ACT_TIER.get(T[i], '데이터 확인')] + [ACT_EMP[c] for c in cats[i]]
     if 0 <= cdays.get(i, np.nan) <= 90: a.append('재계약 여부 사전 확인(계약 만료 90일 이내)')
     return ' · '.join(dict.fromkeys(a))
 
@@ -174,6 +222,8 @@ org = org.sort_values(['_o', '_t', '상 비율'], ascending=[True, True, False])
 dc = []
 dc.append(('시트·열 존재', 'v_employees_current', 0, '필수 열 7개 모두 있음'))
 dc.append(('행 수', 'v_employees_current', len(e), f'기준일 {asof.date()} 재직자 (휴직 {int((e.employment_status=="휴직").sum())}명 포함)'))
+for s_ in MISSING:
+    dc.append(('시트·열 존재', s_, 1, '시트 없음 → 이 시트의 지표를 빼고 계산'))
 for a_, b_ in chk:
     if a_.startswith('기준일 이후 제외'):
         s_ = a_.split(': ')[1]; dc.append(('기준일 이후 제외', s_, b_, f'기준일 이후 기록 {b_}건 제외'))
@@ -238,8 +288,9 @@ hc = pd.Series([c for i in T[T == '상'].index for c in cats[i]]).value_counts()
 hc_txt = ', '.join(f'{k} {v}명' for k, v in hc.items()) or '없음'
 noreason = int(sum(1 for i in T[T == '상'].index if not cats[i]))
 ce = int(((cdays >= 0) & (cdays <= 90)).sum())
+uncl_txt = f" · 미분류 {cnt.get('', 0)}명" if cnt.get('', 0) else ''
 low_hi = int(((T == '상') & (cov < LOW_COV)).sum()); low_all = int((cov < LOW_COV).sum())
-s1 = f"{n}명 중 상 {cnt.get('상',0)}명({cnt.get('상',0)/n:.0%}) · 중 {cnt.get('중',0)}명 · 하 {cnt.get('하',0)}명입니다 ({BL['label']}). 상 {cnt.get('상',0)}명 중 {low_hi}명은 '데이터 부족'(충족률 0.5 미만)입니다. 점수는 퇴사 확률이 아니라 위험 순위입니다."
+s1 = f"{n}명 중 상 {cnt.get('상',0)}명({cnt.get('상',0)/n:.0%}) · 중 {cnt.get('중',0)}명 · 하 {cnt.get('하',0)}명{uncl_txt}입니다 ({BL['label']}). 상 {cnt.get('상',0)}명 중 {low_hi}명은 '데이터 부족'(충족률 0.5 미만)입니다. 점수는 퇴사 확률이 아니라 위험 순위입니다."
 s2 = f"주의 조직은 {hot_txt}이고, 상 등급의 주된 사유는 {hc_txt}입니다."
 s3 = f"기준 v1은 구분력이 약해(교차검증 AUC 0.56) 상 등급은 면담 우선순위 참고로만 쓰고, 계약 만료 90일 이내 {ce}명은 점수와 별개로 재계약 여부를 확인하세요."
 summ = pd.DataFrame([('요약 1', s1), ('요약 2', s2), ('요약 3', s3),
@@ -273,11 +324,12 @@ wb.save(OUT)
 # ---------- 대조표 (별도 보관)
 pd.DataFrame({'익명 코드': pd.Series(code_of), '사번': list(code_of.keys())}).to_csv(MAP, index=False, encoding='utf-8-sig')
 
-warn = dchk[(dchk['건수'] > 0) & (~dchk['점검 항목'].isin(['행 수', '시트·열 존재']))]
+warn = dchk[(dchk['건수'] > 0) & (~dchk['점검 항목'].isin(['행 수']))]
 print('== 결과 안내')
 print('[3줄 요약]'); [print(f'{k}. {t}') for k, t in enumerate([s1, s2, s3], 1)]
-print(f"[등급별 인원] 상 {cnt.get('상',0)} / 중 {cnt.get('중',0)} / 하 {cnt.get('하',0)} · 데이터 부족 {low_all}명 (그중 상 {low_hi}명)")
+print(f"[등급별 인원] 상 {cnt.get('상',0)} / 중 {cnt.get('중',0)} / 하 {cnt.get('하',0)}{uncl_txt} · 데이터 부족 {low_all}명 (그중 상 {low_hi}명)")
 print(f'[결과 파일] {nfc(OUT)}  ·  대조표: {nfc(MAP)} (별도 보관)' + (' — 기존 파일을 덮어씀(--force)' if _exist else ''))
+if MISSING: print(f"[없는 시트] {', '.join(MISSING)} — 이 시트의 지표를 빼고 계산했습니다. 지표가 모두 있는 달의 결과와 그대로 비교할 수 없습니다.")
 print(f'[데이터 점검 경고] {len(warn)}건 (전체는 결과 엑셀 \'데이터 점검\' 시트)'); [print(f'- {r.시트}: {r.내용}') for r in warn.head(5).itertuples()]
 print(f"[기준] {BL['label']} (상 {HI}점 이상, 중 {MID}점 이상) · 점수는 퇴사 확률이 아니라 위험 순위입니다.")
 print(f"[기준 한계] {BL.get('limitation', '')}")
